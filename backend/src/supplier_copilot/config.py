@@ -32,9 +32,12 @@ class Settings(BaseSettings):
     embedding_model: str | None = None
     google_api_key: SecretStr | None = None
 
-    # База данных (Neon)
-    database_url: SecretStr | None = None
-    database_url_readonly: SecretStr | None = None
+    # База данных (Neon). Две строки подключения — см. docs/design/02-baza.md
+    database_url: SecretStr | None = None  # pooled: приложение (локально и на Vercel)
+    database_url_direct: SecretStr | None = None  # прямая: миграции и администрирование, только локально
+    database_url_app: SecretStr | None = None  # роль приложения (pooled)
+    database_url_agent: SecretStr | None = None  # роль агента: только чтение витрин (pooled)
+    database_url_limits: SecretStr | None = None  # роль счётчиков лимитов (pooled)
 
     # Наблюдение за агентом (необязательно)
     langsmith_api_key: SecretStr | None = None

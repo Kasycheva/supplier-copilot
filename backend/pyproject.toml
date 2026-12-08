@@ -35,6 +35,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["db: тесты с настоящей базой Neon (нужны строки подключения в backend/.env)"]
 
 [tool.ruff]
 line-length = 120
