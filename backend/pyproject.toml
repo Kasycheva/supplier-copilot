@@ -16,6 +16,7 @@ dependencies = [
     "pgvector>=0.5.1",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
     "uvicorn>=0.56.0",
 ]
 
@@ -25,6 +26,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fpdf2>=2.9.0",
     "httpx>=0.29.0",
     "pip-audit>=2.10.1",
     "pytest>=9.2.0",
@@ -35,7 +37,7 @@ dev = [
 testpaths = ["tests"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]

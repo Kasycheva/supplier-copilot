@@ -1,0 +1,129 @@
+# Заложенные расхождения. Каждое попадает в эталон data/ua/generated/expected/discrepancies.json.
+# Поставка выбирается так: поставщик, объект, первая поставка в окне дат (from..to).
+# Если нужно несколько поставок (count), берутся следующие по дате.
+
+discrepancies:
+  - id: D01
+    kind: price_above_contract
+    title: Ціна вища за договірну
+    supplier: ZO
+    locations: [CEN, DNP]
+    from: 2026-02-09
+    to: 2026-02-20
+    product: FLR-WH-HG
+    price: "1150.00"
+
+  - id: D02
+    kind: double_vat
+    title: Подвійний ПДВ (у договорі ціни вже з ПДВ)
+    supplier: VF
+    locations: [CEN, DNP, OBL]
+    from: 2026-02-16
+    to: 2026-03-13
+
+  - id: D03
+    kind: vat_non_payer
+    title: ПДВ від неплатника ПДВ
+    supplier: PM
+    locations: [OBL]
+    from: 2026-03-01
+    to: 2026-03-31
+
+  - id: D04
+    kind: price_early
+    title: Нова ціна застосована до набрання чинності
+    supplier: ZO
+    locations: [CEN, OBL]
+    from: 2026-03-23
+    to: 2026-03-31
+
+  - id: D05
+    kind: discount_missing
+    title: Знижку за обсяг не надано
+    supplier: ZO
+    locations: [DNP, OBL]
+    from: 2026-05-04
+    to: 2026-05-22
+
+  - id: D06
+    kind: arithmetic_error
+    title: Арифметична помилка в сумі рядка
+    supplier: CP
+    locations: [CEN]
+    from: 2026-04-13
+    to: 2026-04-24
+    product: CHOC
+    delta: "100.00"
+
+  - id: D07
+    kind: non_contract_item
+    title: Товар поза специфікацією договору
+    supplier: PS
+    locations: [DNP]
+    from: 2026-06-01
+    to: 2026-06-12
+    product: SPRAY-OIL
+    name: "Спрей антипригарний 600мл"
+    qty: "6"
+    price: "245.00"
+
+  - id: D08
+    kind: delivery_fee_wrong
+    title: Доставка виставлена, хоча сума вища за поріг безкоштовної доставки
+    supplier: CP
+    locations: [OBL]
+    from: 2026-05-11
+    to: 2026-05-22
+
+  - id: D09
+    kind: duplicate
+    title: Накладна виставлена двічі
+    supplier: CZ
+    locations: [DNP]
+    from: 2026-03-01
+    to: 2026-03-31
+
+  - id: D10
+    kind: short_delivery
+    title: Недовіз за вагою
+    supplier: VF
+    locations: [OBL]
+    from: 2026-04-06
+    to: 2026-04-17
+    product: BUTTER
+    invoiced_qty: "25"
+    actual_qty: "23.4"
+
+  - id: D11
+    kind: short_delivery
+    title: Недовіз за кількістю
+    supplier: ZO
+    locations: [CEN]
+    from: 2026-06-08
+    to: 2026-06-19
+    product: FLR-WH-HG
+    invoiced_qty: "10"
+    actual_qty: "9"
+
+  - id: D12
+    kind: wrong_item
+    title: Пересорт (привезли борошно 1 ґатунку замість вищого)
+    supplier: ZO
+    locations: [DNP]
+    from: 2026-05-11
+    to: 2026-05-22
+    product: FLR-WH-HG
+    actual_product: FLR-WH-1
+    qty: "8"
+
+  - id: D13
+    kind: not_ordered
+    title: Привезли не замовлений товар, повернули, але він залишився в накладній
+    supplier: CZ
+    locations: [CEN]
+    from: 2026-06-01
+    to: 2026-06-30
+    product: OVEN-CLEANER
+    name: "Засіб д/печей 1л"
+    qty: "2"
+    price: "520.00"

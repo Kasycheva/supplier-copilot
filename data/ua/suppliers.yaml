@@ -1,0 +1,237 @@
+# Поставщики, условия договоров (версии 1 и 2) и типичные заказы.
+# Все компании и люди вымышленные.
+#
+# Условия договора (terms):
+#   prices_include_vat   — цены в спецификации уже с ПДВ (true) или без (false)
+#   price_change         — fixed (цены неизменны) | notice (можно менять, предупредив за notice_days)
+#   payment_days         — отсрочка оплаты, банковских дней
+#   delivery_free_from   — бесплатная доставка от суммы (без ПДВ); null = всегда бесплатно
+#   delivery_fee         — стоимость доставки ниже порога (без ПДВ)
+#   min_order            — минимальная сумма поставки; null = нет
+#   claim_quantity_days  — срок претензий по количеству, дней
+#   claim_quality_days   — срок претензий по качеству, рабочих дней
+#   discount             — скидка: percent, min_units (в одной поставке), group
+#   late_penalty_percent — пеня поставщика за каждый день опоздания; null = нет
+#   force_majeure        — вариант формулировки: a | b (смысл одинаковый)
+#
+# spec: товары договора. name — как пишет поставщик; price_v1 / price_v2 — цена по версии договора.
+# order: qty — диапазон количества на одну поставку, p — вероятность, что позиция есть в поставке.
+
+suppliers:
+  - code: ZO
+    name: ТОВ «Зерновий Обрій»
+    doc_prefix: ЗО
+    vat_payer: true
+    director: І. Зерненко
+    edrpou: "0000 0011"
+    iban: "UA00 0000 0000 0000 0000 0000 0011"
+    address: "Київська обл., с. Колоскове, вул. Млинова, 3"
+    schedule: {weekdays: [0, 3], every_weeks: 1}      # пн і чт
+    contract: {number: "ЗО-12/2025", date_v1: 2025-12-15, date_v2: 2026-03-16}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 14
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 3
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: 0.1
+      force_majeure: a
+    terms_v2:
+      payment_days: 10
+      discount: {percent: 3, min_units: 10, group: FLOUR}
+    spec:
+      - {product: FLR-WH-HG, name: "Борошно пш. в/г 50кг", price_v1: "1100.00", price_v2: "1180.00", qty: [6, 10], p: 1.0}
+      - {product: FLR-WH-1, name: "Борошно пш. 1 ґат. 50кг", price_v1: "980.00", price_v2: "1040.00", qty: [2, 4], p: 0.5}
+      - {product: FLR-RYE, name: "Борошно житнє обдирне 50кг", price_v1: "860.00", price_v2: "860.00", qty: [1, 3], p: 0.5}
+      - {product: FLR-WG, name: "Борошно цільнозерн. 25кг", price_v1: "720.00", price_v2: "760.00", qty: [1, 2], p: 0.3}
+      - {product: OAT, name: "Пластівці вівс. 25кг", price_v1: "690.00", price_v2: "690.00", qty: [1, 1], p: 0.2}
+      - {product: SEED-SUN, name: "Насіння соняшн. очищ.", price_v1: "78.00", price_v2: "82.00", qty: [5, 15], p: 0.4}
+      - {product: SESAME, name: "Кунжут білий шліфований", price_v1: "165.00", price_v2: "165.00", qty: [2, 5], p: 0.3}
+      - {product: FLAX, name: "Льон насіння", price_v1: "72.00", price_v2: "72.00", qty: [2, 5], p: 0.3}
+
+  - code: VF
+    name: ТОВ «Вершкова Ферма»
+    doc_prefix: ВФ
+    vat_payer: true
+    director: О. Молочко
+    edrpou: "0000 0022"
+    iban: "UA00 0000 0000 0000 0000 0000 0022"
+    address: "Житомирська обл., м. Луговеє, вул. Фермерська, 12"
+    schedule: {weekdays: [1], every_weeks: 1}         # вт
+    contract: {number: "ВФ-07/2025", date_v1: 2025-12-18, date_v2: 2026-03-17}
+    terms_v1:
+      prices_include_vat: true
+      price_change: fixed
+      payment_days: 7
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 3
+      claim_quality_days: 2
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      prices_include_vat: false
+      claim_quantity_days: 1
+    spec:
+      - {product: MILK, name: "Молоко пастеризоване 2,5%", price_v1: "42.00", price_v2: "36.00", qty: [30, 60], p: 1.0}
+      - {product: CREAM, name: "Вершки питні 33%", price_v1: "168.00", price_v2: "142.00", qty: [10, 25], p: 0.9}
+      - {product: BUTTER, name: "Масло солодковершкове 82,5%", price_v1: "420.00", price_v2: "360.00", qty: [15, 30], p: 1.0}
+      - {product: COTTAGE, name: "Сир к/м 9%", price_v1: "156.00", price_v2: "132.00", qty: [10, 25], p: 0.6}
+      - {product: SOURCREAM, name: "Сметана 20% відро", price_v1: "102.00", price_v2: "86.00", qty: [5, 15], p: 0.5}
+      - {product: EGGS, name: "Яйце куряче С1", price_v1: "5.40", price_v2: "4.20", qty: [300, 600], p: 1.0}
+
+  - code: CP
+    name: ТОВ «Цукрова Пристань»
+    doc_prefix: ЦП
+    vat_payer: true
+    director: Л. Солодка
+    edrpou: "0000 0033"
+    iban: "UA00 0000 0000 0000 0000 0000 0033"
+    address: "м. Київ, вул. Карамельна, 21"
+    schedule: {weekdays: [2], every_weeks: 1}         # ср
+    contract: {number: "ЦП-31/2025", date_v1: 2025-12-19, date_v2: 2026-03-18}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 10
+      delivery_free_from: "5000.00"
+      delivery_fee: "300.00"
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: 0.1
+      force_majeure: a
+    terms_v2:
+      price_change: notice
+      notice_days: 10
+      delivery_free_from: "8000.00"
+    spec:
+      - {product: SUGAR, name: "Цукор-пісок 50кг", price_v1: "1650.00", price_v2: "1620.00", qty: [2, 4], p: 1.0}
+      - {product: POWDER, name: "Пудра цукрова", price_v1: "48.00", price_v2: "48.00", qty: [5, 10], p: 0.5}
+      - {product: CHOC, name: "Шоколад черн. 54% краплі", price_v1: "310.00", price_v2: "310.00", qty: [5, 15], p: 0.6}
+      - {product: COCOA, name: "Какао порошок алк.", price_v1: "290.00", price_v2: "290.00", qty: [2, 5], p: 0.4}
+      - {product: RAISIN, name: "Родзинки світлі б/к", price_v1: "128.00", price_v2: "128.00", qty: [3, 8], p: 0.4}
+      - {product: HONEY, name: "Мед натур. квітковий", price_v1: "185.00", price_v2: "185.00", qty: [2, 5], p: 0.3}
+      - {product: FILL-CHERRY, name: "Начинка вишня т/с", price_v1: "118.00", price_v2: "118.00", qty: [5, 15], p: 0.4}
+      - {product: FILL-APPLE, name: "Начинка яблуко т/с", price_v1: "96.00", price_v2: "96.00", qty: [5, 15], p: 0.4}
+      - {product: FILL-POPPY, name: "Начинка мак", price_v1: "210.00", price_v2: "210.00", qty: [3, 8], p: 0.3}
+      - {product: WALNUT, name: "Ядро горіха волоського", price_v1: "260.00", price_v2: "260.00", qty: [2, 5], p: 0.3}
+    # Повідомлення про зміну ціни (дозволено договором v2, пункт про зміну цін)
+    price_notices:
+      - date: 2026-04-20
+        effective: 2026-05-01
+        product: CHOC
+        new_price: "341.00"
+        reason: "Зміна пов'язана зі зростанням закупівельних цін на какао-продукти."
+
+  - code: PS
+    name: ТОВ «Пекар-Сервіс»
+    doc_prefix: ПС
+    vat_payer: true
+    director: Р. Дріжджук
+    edrpou: "0000 0044"
+    iban: "UA00 0000 0000 0000 0000 0000 0044"
+    address: "м. Бровари, вул. Технологічна, 5"
+    schedule: {weekdays: [4], every_weeks: 1}         # пт
+    contract: {number: "ПС-15/2025", date_v1: 2025-12-22, date_v2: 2026-03-19}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 7
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 3
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      payment_days: 14
+      min_order: "3000.00"
+    spec:
+      - {product: YEAST, name: "Дріжджі пресов. 1кг", price_v1: "64.00", price_v2: "71.00", qty: [8, 15], p: 1.0}
+      - {product: YEAST-DRY, name: "Дріжджі сухі 500г", price_v1: "145.00", price_v2: "145.00", qty: [1, 4], p: 0.4}
+      - {product: IMPROVER, name: "Поліпшувач хліб.", price_v1: "118.00", price_v2: "118.00", qty: [3, 6], p: 0.5}
+      - {product: BAKPOWDER, name: "Розпушувач тіста", price_v1: "96.00", price_v2: "96.00", qty: [2, 4], p: 0.4}
+      - {product: SALT, name: "Сіль кухонна йод.", price_v1: "9.80", price_v2: "9.80", qty: [20, 40], p: 0.8}
+      - {product: BAG-BREAD, name: "Пакет пап. д/хліба", price_v1: "1.35", price_v2: "1.35", qty: [1000, 3000], p: 0.9}
+      - {product: BOARD-CAKE, name: "Підложка золота 28см", price_v1: "7.60", price_v2: "7.60", qty: [50, 150], p: 0.5}
+
+  - code: PM
+    name: ФОП «Пак-Майстер»
+    doc_prefix: ПМ
+    vat_payer: false
+    director: О. Майстренко
+    edrpou: "0000000055 (РНОКПП)"
+    iban: "UA00 0000 0000 0000 0000 0000 0055"
+    address: "м. Ірпінь, вул. Картонна, 2"
+    schedule: {weekdays: [0], every_weeks: 2}         # пн, раз на два тижні
+    contract: {number: "ПМ-03/2025", date_v1: 2025-12-23, date_v2: 2026-03-20}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 5
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      delivery_free_from: "4000.00"
+      delivery_fee: "250.00"
+      late_penalty_percent: 0.1
+    spec:
+      - {product: BOX-CAKE, name: "Коробка торт 30х30", price_v1: "18.50", price_v2: "20.50", qty: [50, 150], p: 0.9}
+      - {product: BOX-PASTRY, name: "Коробка тістечка з вікном", price_v1: "14.20", price_v2: "15.60", qty: [100, 300], p: 0.8}
+      - {product: CUP-250, name: "Стакан пап. 250мл", price_v1: "2.30", price_v2: "2.30", qty: [500, 1500], p: 0.8}
+      - {product: LID-250, name: "Кришка д/стакана 250", price_v1: "1.40", price_v2: "1.40", qty: [500, 1500], p: 0.8}
+      - {product: LABEL, name: "Термоетикетка 58х40", price_v1: "95.00", price_v2: "95.00", qty: [4, 10], p: 0.6}
+      - {product: BAG-HANDLE, name: "Пакет крафт з ручкою", price_v1: "4.80", price_v2: "4.80", qty: [300, 800], p: 0.7}
+      - {product: CAPSULES, name: "Капсули д/кексів 1000шт", price_v1: "210.00", price_v2: "210.00", qty: [1, 3], p: 0.5}
+
+  - code: CZ
+    name: ТОВ «Чиста Зміна»
+    doc_prefix: ЧЗ
+    vat_payer: true
+    director: В. Чистяк
+    edrpou: "0000 0066"
+    iban: "UA00 0000 0000 0000 0000 0000 0066"
+    address: "м. Київ, вул. Мильна, 40"
+    schedule: {weekdays: [3], every_weeks: 2, week_offset: 1}  # чт, раз на два тижні
+    contract: {number: "ЧЗ-22/2025", date_v1: 2025-12-24, date_v2: 2026-03-23}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 10
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      claim_quality_days: 2
+      force_majeure: b
+    spec:
+      - {product: DETERGENT, name: "Засіб д/посуду 5л", price_v1: "410.00", price_v2: "410.00", qty: [1, 3], p: 0.8}
+      - {product: DISINFECT, name: "Дезінфектант 1л", price_v1: "165.00", price_v2: "165.00", qty: [4, 10], p: 0.9}
+      - {product: GLOVES, name: "Рукавички нітрил 100шт", price_v1: "230.00", price_v2: "230.00", qty: [3, 8], p: 0.9}
+      - {product: NAPKINS, name: "Серветки пап. 100шт", price_v1: "38.00", price_v2: "38.00", qty: [10, 30], p: 0.7}
+      - {product: TOWELS, name: "Рушник паперовий рулон", price_v1: "54.00", price_v2: "54.00", qty: [12, 36], p: 0.8}
+      - {product: TRASHBAG, name: "Пакети д/сміття 120л", price_v1: "72.00", price_v2: "72.00", qty: [3, 6], p: 0.7}
+      - {product: PARCHMENT, name: "Пергамент для випічки", price_v1: "285.00", price_v2: "285.00", qty: [2, 6], p: 0.8}
+      - {product: FILM, name: "Плівка харчова 300м", price_v1: "340.00", price_v2: "340.00", qty: [1, 2], p: 0.6}
+      - {product: SPONGE, name: "Губка кухонна 10шт", price_v1: null, price_v2: "28.00", qty: [10, 20], p: 0.6}

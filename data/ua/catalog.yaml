@@ -1,0 +1,287 @@
+# Справочник: категории, группы и товары.
+# synonyms — как товар пишут в накладных разные поставщики (основа нормализации названий).
+
+categories:
+  - code: RAW
+    name: Сировина
+    groups:
+      - {code: FLOUR, name: Борошно і крупи}
+      - {code: DAIRY, name: Молочні продукти та яйця}
+      - {code: SWEET, name: Цукор і солодке}
+      - {code: YEAST, name: Дріжджі та добавки}
+      - {code: FILLING, name: Начинки}
+      - {code: SEEDS, name: Насіння і горіхи}
+  - code: PACK
+    name: Упаковка
+    groups:
+      - {code: BAGS, name: Пакети}
+      - {code: BOXES, name: Коробки та підложки}
+      - {code: CUPS, name: Стакани та кришки}
+      - {code: LABELS, name: Етикетки}
+  - code: HOUSE
+    name: Господарчі товари
+    groups:
+      - {code: CLEAN, name: Миючі та дезінфікуючі засоби}
+      - {code: PAPER, name: Паперові вироби}
+      - {code: PROTECT, name: Засоби захисту}
+  - code: CONSUM
+    name: Витратні матеріали виробництва
+    groups:
+      - {code: WRAP, name: Пергамент і плівка}
+      - {code: FORMS, name: Форми та капсули}
+
+products:
+  # --- Борошно і крупи ---
+  - code: FLR-WH-HG
+    name: Борошно пшеничне вищого ґатунку, 50 кг
+    group: FLOUR
+    unit: мішок
+    synonyms: ["Борошно пш. в/г 50кг", "Мука пшенична в/г, мішок 50 кг", "Борошно в/г (50 кг)"]
+  - code: FLR-WH-1
+    name: Борошно пшеничне першого ґатунку, 50 кг
+    group: FLOUR
+    unit: мішок
+    synonyms: ["Борошно пш. 1 ґат. 50кг", "Мука пшенична 1 ґатунок"]
+  - code: FLR-RYE
+    name: Борошно житнє обдирне, 50 кг
+    group: FLOUR
+    unit: мішок
+    synonyms: ["Борошно житнє обдирне 50кг", "Мука житня обдирна"]
+  - code: FLR-WG
+    name: Борошно пшеничне цільнозернове, 25 кг
+    group: FLOUR
+    unit: мішок
+    synonyms: ["Борошно цільнозерн. 25кг"]
+  - code: OAT
+    name: Пластівці вівсяні, 25 кг
+    group: FLOUR
+    unit: мішок
+    synonyms: ["Пластівці вівс. 25кг", "Вівсяні пластівці"]
+  # --- Насіння і горіхи ---
+  - code: SEED-SUN
+    name: Насіння соняшнику очищене
+    group: SEEDS
+    unit: кг
+    synonyms: ["Насіння соняшн. очищ.", "Ядро соняшнику"]
+  - code: SESAME
+    name: Кунжут білий
+    group: SEEDS
+    unit: кг
+    synonyms: ["Кунжут білий шліфований", "Насіння кунжуту"]
+  - code: FLAX
+    name: Насіння льону
+    group: SEEDS
+    unit: кг
+    synonyms: ["Льон насіння", "Насіння льону коричн."]
+  - code: WALNUT
+    name: Горіх волоський, ядро
+    group: SEEDS
+    unit: кг
+    synonyms: ["Ядро горіха волоського", "Горіх волоськ. ядро"]
+  # --- Молочні продукти та яйця ---
+  - code: MILK
+    name: Молоко 2,5%
+    group: DAIRY
+    unit: л
+    synonyms: ["Молоко пастеризоване 2,5%", "Молоко 2.5% 1л"]
+  - code: CREAM
+    name: Вершки 33%
+    group: DAIRY
+    unit: л
+    synonyms: ["Вершки питні 33%", "Вершки 33% 1л"]
+  - code: BUTTER
+    name: Масло вершкове 82%
+    group: DAIRY
+    unit: кг
+    synonyms: ["Масло солодковершкове 82,5%", "Масло верш. 82%"]
+  - code: COTTAGE
+    name: Сир кисломолочний 9%
+    group: DAIRY
+    unit: кг
+    synonyms: ["Сир к/м 9%", "Сир кисломол. 9%"]
+  - code: SOURCREAM
+    name: Сметана 20%
+    group: DAIRY
+    unit: кг
+    synonyms: ["Сметана 20% відро", "Сметана 20% ваг."]
+  - code: EGGS
+    name: Яйця курячі С1
+    group: DAIRY
+    unit: шт
+    synonyms: ["Яйце куряче С1", "Яйця С-1 (лоток 30 шт)"]
+  # --- Цукор і солодке ---
+  - code: SUGAR
+    name: Цукор білий, 50 кг
+    group: SWEET
+    unit: мішок
+    synonyms: ["Цукор-пісок 50кг", "Цукор білий кристалічний 50 кг"]
+  - code: POWDER
+    name: Цукрова пудра
+    group: SWEET
+    unit: кг
+    synonyms: ["Пудра цукрова", "Цукрова пудра 1кг"]
+  - code: CHOC
+    name: Шоколад чорний 54%, дропси
+    group: SWEET
+    unit: кг
+    synonyms: ["Шоколад черн. 54% краплі", "Дропси шоколадні 54%"]
+  - code: COCOA
+    name: Какао-порошок алкалізований
+    group: SWEET
+    unit: кг
+    synonyms: ["Какао порошок алк.", "Какао-порошок 10-12%"]
+  - code: RAISIN
+    name: Родзинки світлі
+    group: SWEET
+    unit: кг
+    synonyms: ["Родзинки світлі б/к", "Ізюм світлий"]
+  - code: HONEY
+    name: Мед натуральний
+    group: SWEET
+    unit: кг
+    synonyms: ["Мед натур. квітковий", "Мед квітковий"]
+  # --- Начинки ---
+  - code: FILL-CHERRY
+    name: Начинка вишнева термостабільна
+    group: FILLING
+    unit: кг
+    synonyms: ["Начинка вишня т/с", "Начинка термост. вишнева"]
+  - code: FILL-APPLE
+    name: Начинка яблучна термостабільна
+    group: FILLING
+    unit: кг
+    synonyms: ["Начинка яблуко т/с", "Начинка термост. яблучна"]
+  - code: FILL-POPPY
+    name: Начинка макова
+    group: FILLING
+    unit: кг
+    synonyms: ["Начинка мак", "Макова начинка"]
+  # --- Дріжджі та добавки ---
+  - code: YEAST
+    name: Дріжджі пресовані
+    group: YEAST
+    unit: кг
+    synonyms: ["Дріжджі хлібопекарські пресовані", "Дріжджі пресов. 1кг"]
+  - code: YEAST-DRY
+    name: Дріжджі сухі інстантні, 0,5 кг
+    group: YEAST
+    unit: пачка
+    synonyms: ["Дріжджі сухі 500г", "Дріжджі інстант 0,5кг"]
+  - code: IMPROVER
+    name: Поліпшувач хлібопекарський
+    group: YEAST
+    unit: кг
+    synonyms: ["Поліпшувач хліб.", "Покращувач для хліба"]
+  - code: BAKPOWDER
+    name: Розпушувач
+    group: YEAST
+    unit: кг
+    synonyms: ["Розпушувач тіста", "Розпушувач харч."]
+  - code: SALT
+    name: Сіль кухонна йодована
+    group: YEAST
+    unit: кг
+    synonyms: ["Сіль йодована", "Сіль кухонна йод."]
+  # --- Упаковка ---
+  - code: BAG-BREAD
+    name: Пакет паперовий для хліба
+    group: BAGS
+    unit: шт
+    synonyms: ["Пакет пап. д/хліба", "Пакет крафт для батона"]
+  - code: BAG-HANDLE
+    name: Пакет паперовий з ручками
+    group: BAGS
+    unit: шт
+    synonyms: ["Пакет крафт з ручкою", "Пакет пап. з ручками"]
+  - code: BOX-CAKE
+    name: Коробка для торта 30×30 см
+    group: BOXES
+    unit: шт
+    synonyms: ["Коробка торт 30х30", "Короб для торта 300×300"]
+  - code: BOX-PASTRY
+    name: Коробка для тістечок з віконцем
+    group: BOXES
+    unit: шт
+    synonyms: ["Коробка тістечка з вікном", "Коробка кондит. з віконцем"]
+  - code: BOARD-CAKE
+    name: Підложка для торта золота, 28 см
+    group: BOXES
+    unit: шт
+    synonyms: ["Підложка золота 28см", "Підкладка під торт d28"]
+  - code: CUP-250
+    name: Стакан паперовий 250 мл
+    group: CUPS
+    unit: шт
+    synonyms: ["Стакан пап. 250мл", "Стаканчик 250 мл"]
+  - code: LID-250
+    name: Кришка для стакана 250 мл
+    group: CUPS
+    unit: шт
+    synonyms: ["Кришка д/стакана 250", "Кришка 80мм"]
+  - code: LABEL
+    name: Етикетка термо 58×40, рулон
+    group: LABELS
+    unit: рулон
+    synonyms: ["Термоетикетка 58х40", "Етикетки 58*40"]
+  # --- Господарчі товари ---
+  - code: DETERGENT
+    name: Засіб для миття посуду, 5 л
+    group: CLEAN
+    unit: каністра
+    synonyms: ["Засіб д/посуду 5л", "Миючий засіб для посуду 5 л"]
+  - code: DISINFECT
+    name: Засіб дезінфікуючий, 1 л
+    group: CLEAN
+    unit: пляшка
+    synonyms: ["Дезінфектант 1л", "Засіб дезінф. 1 л"]
+  - code: OVEN-CLEANER
+    name: Засіб для чищення печей, 1 л
+    group: CLEAN
+    unit: пляшка
+    synonyms: ["Засіб д/печей 1л", "Очищувач печей"]
+  - code: SPONGE
+    name: Губки для миття посуду, уп. 10 шт
+    group: CLEAN
+    unit: уп
+    synonyms: ["Губка кухонна 10шт", "Губки д/посуду"]
+  - code: NAPKINS
+    name: Серветки паперові, уп. 100 шт
+    group: PAPER
+    unit: уп
+    synonyms: ["Серветки пап. 100шт", "Серветки столові"]
+  - code: TOWELS
+    name: Рушники паперові в рулонах
+    group: PAPER
+    unit: рулон
+    synonyms: ["Рушник паперовий рулон", "Рушники пап. рул."]
+  - code: TRASHBAG
+    name: Мішки для сміття 120 л, рулон
+    group: PAPER
+    unit: рулон
+    synonyms: ["Пакети д/сміття 120л", "Мішки сміттєві 120 л"]
+  - code: GLOVES
+    name: Рукавички нітрилові, уп. 100 шт
+    group: PROTECT
+    unit: уп
+    synonyms: ["Рукавички нітрил 100шт", "Рукавиці нітрилові"]
+  # --- Витратні матеріали виробництва ---
+  - code: PARCHMENT
+    name: Папір для випікання, рулон
+    group: WRAP
+    unit: рулон
+    synonyms: ["Пергамент для випічки", "Папір пергамент. рул."]
+  - code: FILM
+    name: Плівка харчова, 300 м
+    group: WRAP
+    unit: рулон
+    synonyms: ["Плівка стретч харч. 300м", "Плівка харчова 300м"]
+  - code: CAPSULES
+    name: Капсули паперові для кексів, уп. 1000 шт
+    group: FORMS
+    unit: уп
+    synonyms: ["Капсули д/кексів 1000шт", "Тарталетки паперові"]
+  - code: SPRAY-OIL
+    name: Олія-спрей для змащування форм
+    group: FORMS
+    unit: шт
+    synonyms: ["Спрей антипригарний", "Олія розділювальна спрей"]

@@ -1,0 +1,32 @@
+[
+  {
+    "photo": "photos/ZO-00034.jpg",
+    "invoice_file": "invoices/2026-02/ZO-00034.pdf",
+    "invoice_number": "ЗО-00034"
+  },
+  {
+    "photo": "photos/VF-00040.jpg",
+    "invoice_file": "invoices/2026-04/VF-00040.pdf",
+    "invoice_number": "ВФ-00040"
+  },
+  {
+    "photo": "photos/CP-00037.jpg",
+    "invoice_file": "invoices/2026-04/CP-00037.pdf",
+    "invoice_number": "ЦП-00037"
+  },
+  {
+    "photo": "photos/PS-00040.jpg",
+    "invoice_file": "invoices/2026-04/PS-00040.pdf",
+    "invoice_number": "ПС-00040"
+  },
+  {
+    "photo": "photos/PM-00019.jpg",
+    "invoice_file": "invoices/2026-04/PM-00019.pdf",
+    "invoice_number": "ПМ-00019"
+  },
+  {
+    "photo": "photos/CZ-00019.jpg",
+    "invoice_file": "invoices/2026-04/CZ-00019.pdf",
+    "invoice_number": "ЧЗ-00019"
+  }
+]
