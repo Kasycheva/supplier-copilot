@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -127,7 +127,9 @@ def render_invoice(
     location_address: str,
     path: Path,
 ) -> None:
-    pdf = DocPDF(inv.date)
+    # Повторно присланная накладная — тот же документ, но другой файл (выгружен позже)
+    created = inv.date + timedelta(days=7) if inv.duplicate_of else inv.date
+    pdf = DocPDF(created)
     pdf.accent_bar(ACCENTS.get(s.code, (80, 80, 80)), s.name, "")
     pdf.text_line(f"ВИДАТКОВА НАКЛАДНА № {inv.number}", size=14, bold=True, align="C", h=7)
     pdf.text_line(f"від {long_date(inv.date)}", size=10, align="C")

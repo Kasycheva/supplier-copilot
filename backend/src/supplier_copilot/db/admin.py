@@ -109,6 +109,27 @@ def migrate(settings: Settings) -> list[str]:
     return report or ["новых миграций нет"]
 
 
+# ---------- таблицы LangGraph ----------
+
+
+def checkpoints(settings: Settings) -> list[str]:
+    """Создаёт таблицы сохранения пауз LangGraph в схеме graph (владельцем, по прямой строке).
+
+    Права для sc_app выдаются автоматически (ALTER DEFAULT PRIVILEGES в миграции 004).
+    """
+    from langgraph.checkpoint.postgres import PostgresSaver
+    from psycopg.rows import dict_row
+
+    with psycopg.connect(
+        direct_url(settings), autocommit=True, row_factory=dict_row, options="-c search_path=graph"
+    ) as conn:
+        PostgresSaver(conn).setup()
+        tables = conn.execute(
+            "SELECT count(*) AS n FROM information_schema.tables WHERE table_schema = 'graph'"
+        ).fetchone()["n"]
+    return [f"таблиц LangGraph в схеме graph: {tables}"]
+
+
 # ---------- справочники ----------
 
 

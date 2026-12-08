@@ -25,11 +25,16 @@ class Settings(BaseSettings):
     app_name: str = "Supplier Intelligence Copilot"
     environment: str = "local"  # local | demo
     allow_uploads: bool = True  # в публичном демо выключено
+    dataset: str = "ua"  # набор данных клиента: data/<dataset>/ (профиль компании, справочники)
+    max_upload_mb: int = 10
 
     # Модель (провайдер и названия задаются здесь, а не в коде)
     llm_provider: str = "google"
-    llm_model: str | None = None
-    embedding_model: str | None = None
+    llm_model: str = "gemini-3.6-flash"  # агент: вопросы и маршрутизация
+    llm_extract_model: str = "gemini-3.5-flash-lite"  # распознавание фото/сканов (Google советует для извлечения)
+    embedding_model: str = "gemini-embedding-2"
+    llm_timeout_s: float = 60  # без ограничения запрос на бесплатном тарифе может ждать минутами
+    llm_max_retries: int = 2  # 1 = без повторов (0 у Google значит «5 повторов по умолчанию»)
     google_api_key: SecretStr | None = None
 
     # База данных (Neon). Две строки подключения — см. docs/design/02-baza.md

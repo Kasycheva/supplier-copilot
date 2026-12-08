@@ -1,4 +1,4 @@
-"""uv run python -X utf8 -m supplier_copilot.db {setup|roles|migrate|seed|status}"""
+"""uv run python -X utf8 -m supplier_copilot.db {setup|roles|migrate|checkpoints|seed|status}"""
 
 import argparse
 
@@ -8,7 +8,7 @@ from supplier_copilot.db import admin
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Администрирование базы")
-    parser.add_argument("command", choices=["setup", "roles", "migrate", "seed", "status"])
+    parser.add_argument("command", choices=["setup", "roles", "migrate", "checkpoints", "seed", "status"])
     parser.add_argument("--dataset", default="ua", help="набор справочников в data/")
     args = parser.parse_args()
 
@@ -17,7 +17,8 @@ def main() -> None:
         "migrate": ["migrate"],
         "seed": ["seed"],
         "status": ["status"],
-        "setup": ["roles", "migrate", "seed", "status"],
+        "checkpoints": ["checkpoints"],
+        "setup": ["roles", "migrate", "checkpoints", "seed", "status"],
     }[args.command]
     for step in steps:
         settings = Settings()  # читаем .env заново: шаг roles мог его дополнить
@@ -25,6 +26,7 @@ def main() -> None:
         actions = {
             "roles": admin.ensure_roles,
             "migrate": admin.migrate,
+            "checkpoints": admin.checkpoints,
             "seed": lambda s: admin.seed(s, args.dataset),
             "status": admin.status,
         }
