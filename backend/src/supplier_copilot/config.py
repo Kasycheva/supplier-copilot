@@ -1,0 +1,46 @@
+"""Настройки приложения.
+
+Значения берутся из переменных окружения или из файла backend/.env.
+Секреты хранятся как SecretStr: при печати показываются звёздочки, а не ключ.
+"""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,  # пустое значение в .env = «не задано»
+        extra="ignore",
+    )
+
+    # Общие
+    app_name: str = "Supplier Intelligence Copilot"
+    environment: str = "local"  # local | demo
+    allow_uploads: bool = True  # в публичном демо выключено
+
+    # Модель (провайдер и названия задаются здесь, а не в коде)
+    llm_provider: str = "google"
+    llm_model: str | None = None
+    embedding_model: str | None = None
+    google_api_key: SecretStr | None = None
+
+    # База данных (Neon)
+    database_url: SecretStr | None = None
+    database_url_readonly: SecretStr | None = None
+
+    # Наблюдение за агентом (необязательно)
+    langsmith_api_key: SecretStr | None = None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Возвращает настройки; читаются один раз и потом берутся из памяти."""
+    return Settings()

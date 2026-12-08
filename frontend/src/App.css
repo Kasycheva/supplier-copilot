@@ -1,0 +1,19 @@
+/* Временное оформление этапа 0. Дизайн выбираем на этапе 7. */
+.page {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  font-family: system-ui, sans-serif;
+}
+
+.subtitle {
+  color: #666;
+}
+
+.ok {
+  color: #1a7f37;
+}
+
+.error {
+  color: #cf222e;
+}

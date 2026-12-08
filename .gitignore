@@ -1,0 +1,35 @@
+# Секреты: никогда не попадают в git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / фронтенд
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Редакторы и система
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Локальные файлы, которые создаются при работе
+*.log
+data/uploads/
+data/tmp/
