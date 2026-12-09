@@ -145,19 +145,27 @@ def new_items(conn: psycopg.Connection) -> list[dict]:
     )
 
 
-def supplier_comparison(conn: psycopg.Connection) -> list[dict]:
-    """Средняя цена одного и того же товара у разных поставщиков (без ПДВ)."""
+def supplier_comparison(conn: psycopg.Connection, vat_rate: Decimal) -> list[dict]:
+    """Один и тот же товар у разных поставщиков: средняя цена без ПДВ и «что реально платим» с ПДВ.
+
+    Сравнивать нужно цену с ПДВ: у неплательщика (ФОП) цифра может быть выше, а платим мы меньше.
+    """
     return _rows(
         conn.execute(
             """
-        SELECT product_code, product_name, supplier_code, supplier_name,
-               round(sum(amount) / nullif(sum(qty), 0), 2) AS avg_price, count(*) AS deliveries
-        FROM agent.invoice_lines
-        WHERE kind = 'goods' AND product_code IN (
+        SELECT l.product_code, l.product_name, l.supplier_code, l.supplier_name, s.vat_payer,
+               round(sum(l.amount) / nullif(sum(l.qty), 0), 2) AS avg_price,
+               round(sum(l.amount) / nullif(sum(l.qty), 0)
+                     * CASE WHEN s.vat_payer THEN 1 + %(rate)s / 100 ELSE 1 END, 2) AS avg_price_with_vat,
+               count(*) AS deliveries
+        FROM agent.invoice_lines l
+        JOIN agent.suppliers s ON s.supplier_code = l.supplier_code
+        WHERE l.kind = 'goods' AND l.product_code IN (
             SELECT product_code FROM agent.invoice_lines WHERE product_code IS NOT NULL
             GROUP BY 1 HAVING count(DISTINCT supplier_code) > 1)
-        GROUP BY 1, 2, 3, 4 ORDER BY 1, 5
-        """
+        GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 7
+        """,
+            {"rate": vat_rate},
         )
     )
 

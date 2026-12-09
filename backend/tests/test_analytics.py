@@ -20,6 +20,10 @@ from supplier_copilot.db.admin import DATA_ROOT
 settings = Settings()
 needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="нет строк подключения к базе в backend/.env")
 GENERATED = DATA_ROOT / "ua" / "generated"
+# Итог «под вопросом» — из эталона генератора, а не числом в коде: тест не ломается при перегенерации данных
+EXPECTED_TOTAL = Decimal(
+    json.loads((GENERATED / "expected" / "summary.json").read_text(encoding="utf-8"))["overpayment_total"]
+)
 client = TestClient(app)
 
 
@@ -50,15 +54,16 @@ def test_reconciliation_matches_reference_exactly():
     ours = sorted((f.kind, invoice_numbers[f.invoice_id], f.overpayment) for f in findings)
     reference = sorted((e["kind"], e["invoice_number"], Decimal(e["overpayment"])) for e in expected)
     assert ours == reference
-    assert sum(f.overpayment for f in findings) == Decimal("28601.50")
+    assert sum(f.overpayment for f in findings) == EXPECTED_TOTAL
 
 
 @needs_db
 def test_overview_api():
     o = client.get("/api/analytics/overview").json()
     assert o["invoices"] == 466
-    assert Decimal(str(o["under_question"])) == Decimal("28601.50")
-    assert o["price_changes"][0]["product_code"] == "YEAST"
+    assert Decimal(str(o["under_question"])) == EXPECTED_TOTAL
+    changes = [Decimal(str(p["change_pct"])) for p in o["price_changes"]]
+    assert changes == sorted(changes, reverse=True) and changes[0] > 0  # сначала то, что подорожало сильнее всего
     assert {c["supplier_code"] for c in o["contract_changes"]} == {"ZO", "VF", "CP", "PS", "PM", "CZ"}
 
 
@@ -102,4 +107,14 @@ def test_every_finding_opens_its_source_document():
 def test_agent_sees_findings():
     with psycopg.connect(settings.database_url_agent.get_secret_value()) as conn:
         total = conn.execute("SELECT sum(overpayment) FROM agent.findings").fetchone()[0]
-    assert total == Decimal("28601.50")
+    assert total == EXPECTED_TOTAL
+
+
+@needs_db
+def test_supplier_comparison_counts_vat():
+    """Пакеты: у ФОП цифра выше (1,55 против 1,35), но он без ПДВ — реально дешевле (1,55 против 1,62)."""
+    rows = [r for r in client.get("/api/analytics/suppliers/compare").json() if r["product_code"] == "BAG-BREAD"]
+    by_supplier = {r["supplier_code"]: r for r in rows}
+    assert Decimal(str(by_supplier["PM"]["avg_price"])) > Decimal(str(by_supplier["PS"]["avg_price"]))
+    assert Decimal(str(by_supplier["PM"]["avg_price_with_vat"])) < Decimal(str(by_supplier["PS"]["avg_price_with_vat"]))
+    assert rows[0]["supplier_code"] == "PM"  # сортировка — по тому, что реально платим

@@ -109,6 +109,39 @@ def migrate(settings: Settings) -> list[str]:
     return report or ["новых миграций нет"]
 
 
+# ---------- очистка загруженных документов ----------
+
+# Порядок важен: сначала то, что ссылается на другие таблицы
+DOCUMENT_TABLES = [
+    "findings",
+    "contract_comparisons",
+    "act_lines",
+    "acts",
+    "invoice_lines",
+    "invoices",
+    "price_notices",
+    "contract_prices",
+    "contract_clauses",
+    "contracts",
+    "documents",
+]
+
+
+def reset_documents(settings: Settings) -> list[str]:
+    """Удаляет загруженные документы и всё, что из них посчитано (накладные, договоры, акты, расхождения).
+
+    Справочники (поставщики, товары, синонимы), роли и структура базы остаются.
+    Нужно, чтобы заново загрузить перегенерированный набор.
+    """
+    url = _require(settings.database_url_app, "DATABASE_URL_APP")
+    report = []
+    with psycopg.connect(url) as conn, conn.transaction():
+        for table in DOCUMENT_TABLES:
+            n = conn.execute(sql.SQL("DELETE FROM core.{}").format(sql.Identifier(table))).rowcount
+            report.append(f"core.{table}: удалено {n}")
+    return report
+
+
 # ---------- таблицы LangGraph ----------
 
 

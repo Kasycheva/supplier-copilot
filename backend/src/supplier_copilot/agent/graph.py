@@ -98,6 +98,8 @@ Reference codes:
 Rules for SQL:
 - Only SELECT from agent.* views. No other schemas, no data changes.
 - In invoice_lines price and amount are WITHOUT VAT; in invoices subtotal is without VAT, total is WITH VAT.
+- "What we actually pay" = price with VAT: multiply by (1 + VAT rate) only for suppliers with vat_payer = true
+  (join agent.suppliers); non-VAT-payer suppliers charge no VAT, so their price is already final. VAT rate: 20%.
 - Filter by codes (supplier_code, location_code, category_code, product_code), not by names.
 - To find a product by name use agent.products or agent.product_synonyms (ILIKE), then filter by product_code.
 - Return compact results: aggregate (sum, avg, count, min, max) instead of listing hundreds of rows; round money to 2.
@@ -150,7 +152,8 @@ def build_agent_graph(
         return {"plan": p.model_dump(mode="json"), "sql": p.sql}
 
     def run_sql(state: AgentState) -> dict:
-        sql, error = state.get("sql"), None
+        """Проверка и выполнение SQL. Одна попытка исправить: при ошибке или пустом результате."""
+        sql, error, rows, columns = state.get("sql"), None, [], []
         for attempt in range(2):
             if not sql:
                 return {"rows": [], "sql_error": "no SQL in plan"}
@@ -160,32 +163,37 @@ def build_agent_graph(
                     cur = agent_conn.execute(safe)
                     columns = [d.name for d in cur.description]
                     rows = cur.fetchall()
-                return {
-                    "sql": sql,
-                    "rows": _rows(rows[:MAX_ROWS], columns),
-                    "truncated": len(rows) > MAX_ROWS,
-                    "sql_error": None,
-                }
+                error = None
+                if rows or attempt == 1:
+                    break
+                # Пусто — чаще всего неверный фильтр (код, дата, логическое значение). Перепроверить один раз.
+                feedback = (
+                    "Your SQL returned no rows. Check filter values (codes, dates, booleans) against the reference "
+                    "data and return a corrected plan. If an empty result is really the answer, return the same SQL."
+                )
             except (UnsafeSQL, psycopg.Error) as e:
                 error = str(e).splitlines()[0]
                 if attempt == 1:
                     break
-                # Одна попытка исправить: модель видит свой запрос и текст ошибки
-                fix = (
-                    chat_model(settings)
-                    .with_structured_output(Plan)
-                    .invoke(
-                        [
-                            SystemMessage(_plan_prompt(ctx)),
-                            HumanMessage(
-                                f"{state['question']}\n\nYour previous SQL failed.\nSQL: {sql}\nError: {error}\n"
-                                "Return a corrected plan."
-                            ),
-                        ]
-                    )
+                feedback = f"Your previous SQL failed.\nError: {error}\nReturn a corrected plan."
+            # Одна попытка исправить: модель видит свой запрос и что с ним не так
+            fix = (
+                chat_model(settings)
+                .with_structured_output(Plan)
+                .invoke(
+                    [
+                        SystemMessage(_plan_prompt(ctx)),
+                        HumanMessage(f"{state['question']}\n\nSQL: {sql}\n{feedback}"),
+                    ]
                 )
-                sql = fix.sql
-        return {"sql": sql, "rows": [], "truncated": False, "sql_error": error}
+            )
+            sql = fix.sql
+        return {
+            "sql": sql,
+            "rows": _rows(rows[:MAX_ROWS], columns) if rows else [],
+            "truncated": len(rows) > MAX_ROWS,
+            "sql_error": error,
+        }
 
     def search(state: AgentState) -> dict:
         p = Plan.model_validate(state["plan"])

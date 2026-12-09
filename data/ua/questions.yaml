@@ -28,7 +28,7 @@ questions:
   - id: Q04
     question: Hvor mye brukte vi på emballasje i mars 2026, uten MVA?
     route: data
-    numbers: ["84923.60"]
+    numbers: ["86613.80"]
 
   - id: Q05
     question: Скільки разів ми отримували масло вершкове від Вершкової Ферми з квітня по червень?
@@ -43,7 +43,7 @@ questions:
   - id: Q07
     question: Скільки ми витратили на кожен об'єкт у червні з ПДВ?
     route: data
-    numbers: ["331524.42", "366872.16", "343620.14"]
+    numbers: ["340256.56", "360561.42", "333158.08"]
 
   - id: Q08
     question: With which supplier did we spend the most over the half-year, including VAT?
@@ -73,10 +73,15 @@ questions:
   - id: Q13
     question: Скільки всього грошей під питанням через розбіжності з договорами?
     route: data
-    numbers: ["28601.50"]
+    numbers: ["30060.20"]
 
   - id: Q14
     question: Якому постачальнику ми переплатили найбільше за всіма розбіжностями разом?
     route: data
     any_of: ["Вершкова Ферма", "VF"]
     numbers: ["11380.80"]
+
+  - id: Q15
+    question: У кого вигідніше купувати паперові пакети для хліба, якщо рахувати, скільки ми реально платимо?
+    route: data
+    any_of: ["Пак-Майстер", "PM"]

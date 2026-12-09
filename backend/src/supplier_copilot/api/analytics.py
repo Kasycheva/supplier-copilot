@@ -18,6 +18,7 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from supplier_copilot.analytics import queries
+from supplier_copilot.company import vat_rate
 from supplier_copilot.config import Settings, get_settings
 
 router = APIRouter(tags=["analytics"])
@@ -72,7 +73,7 @@ def new_items(settings: SettingsDep) -> list[dict]:
 @router.get("/api/analytics/suppliers/compare")
 def supplier_comparison(settings: SettingsDep) -> list[dict]:
     with _connect(settings) as conn:
-        return queries.supplier_comparison(conn)
+        return queries.supplier_comparison(conn, vat_rate(settings.dataset))
 
 
 @router.get("/api/documents/{document_id}")

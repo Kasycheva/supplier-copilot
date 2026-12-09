@@ -86,8 +86,8 @@
     "line": null,
     "act_number": null,
     "expected": "постачальник не є платником ПДВ, ПДВ 0,00",
-    "actual": "нараховано ПДВ 2 302,30 грн",
-    "overpayment": "2302.30"
+    "actual": "нараховано ПДВ 2 438,60 грн",
+    "overpayment": "2438.60"
   },
   {
     "id": "D04-CEN",
@@ -173,7 +173,7 @@
     "invoice_number": "ПС-00068",
     "invoice_file": "invoices/2026-06/PS-00068.pdf",
     "invoice_date": "2026-06-05",
-    "line": 7,
+    "line": 6,
     "act_number": null,
     "expected": "товару немає в специфікації договору",
     "actual": "Спрей антипригарний 600мл: 6 × 245,00",
@@ -190,7 +190,7 @@
     "invoice_date": "2026-05-13",
     "line": 7,
     "act_number": null,
-    "expected": "доставка безкоштовна від 8 000,00 грн, сума 14 040,00",
+    "expected": "доставка безкоштовна від 8 000,00 грн, сума 11 012,00",
     "actual": "виставлено доставку 300,00 грн",
     "overpayment": "360.00"
   },
@@ -207,7 +207,7 @@
     "act_number": null,
     "expected": "накладна ЧЗ-00014 вже отримана (invoices/2026-03/CZ-00014.pdf)",
     "actual": "та сама накладна надійшла вдруге",
-    "overpayment": "5337.60"
+    "overpayment": "6660.00"
   },
   {
     "id": "D10",
@@ -263,7 +263,7 @@
     "invoice_number": "ЧЗ-00034",
     "invoice_file": "invoices/2026-06/CZ-00034.pdf",
     "invoice_date": "2026-06-11",
-    "line": 9,
+    "line": 8,
     "act_number": "А-004",
     "expected": "товар повернуто водію (акт)",
     "actual": "залишився в накладній: Засіб д/печей 1л",

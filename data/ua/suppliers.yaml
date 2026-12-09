@@ -123,6 +123,9 @@ suppliers:
       - {product: FILL-APPLE, name: "Начинка яблуко т/с", price_v1: "96.00", price_v2: "96.00", qty: [5, 15], p: 0.4}
       - {product: FILL-POPPY, name: "Начинка мак", price_v1: "210.00", price_v2: "210.00", qty: [3, 8], p: 0.3}
       - {product: WALNUT, name: "Ядро горіха волоського", price_v1: "260.00", price_v2: "260.00", qty: [2, 5], p: 0.3}
+      # Общие товары с другими поставщиками — для сравнения цен
+      - {product: YEAST, name: "Дріжджі хлібопекарські пресовані", price_v1: "68.00", price_v2: "69.50", qty: [3, 6], p: 0.4}
+      - {product: SESAME, name: "Насіння кунжуту", price_v1: "158.00", price_v2: "158.00", qty: [1, 3], p: 0.3}
     # Повідомлення про зміну ціни (дозволено договором v2, пункт про зміну цін)
     price_notices:
       - date: 2026-04-20
@@ -199,6 +202,8 @@ suppliers:
       - {product: LABEL, name: "Термоетикетка 58х40", price_v1: "95.00", price_v2: "95.00", qty: [4, 10], p: 0.6}
       - {product: BAG-HANDLE, name: "Пакет крафт з ручкою", price_v1: "4.80", price_v2: "4.80", qty: [300, 800], p: 0.7}
       - {product: CAPSULES, name: "Капсули д/кексів 1000шт", price_v1: "210.00", price_v2: "210.00", qty: [1, 3], p: 0.5}
+      # Общий товар с «Пекар-Сервіс»: цифра ниже, но ФОП без ПДВ — сравнивать нужно с учётом ПДВ
+      - {product: BAG-BREAD, name: "Пакет крафт для батона", price_v1: "1.55", price_v2: "1.55", qty: [500, 1500], p: 0.5}
 
   - code: CZ
     name: ТОВ «Чиста Зміна»
