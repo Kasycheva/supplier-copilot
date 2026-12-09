@@ -1,21 +1,13 @@
-"""Тесты шага «Проверить накладную» (validate.py пишет Мария).
-
-Пока функция не написана, тесты помечены как «ожидаемо падают» (xfail) и не ломают общий прогон.
-Когда все тесты пройдут — удалите строку pytestmark ниже.
-"""
+"""Тесты шага «Проверить накладную»: арифметика и ПДВ."""
 
 import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-import pytest
-
 from supplier_copilot.invoices.extract_pdf import extract_pdf
 from supplier_copilot.invoices.schemas import ExtractedInvoice, ExtractedLine
 from supplier_copilot.invoices.validate import check_invoice
-
-pytestmark = pytest.mark.xfail(reason="validate.py пишет Мария", strict=False)  # ← удалить, когда всё PASSED
 
 RATE = Decimal("20")
 GENERATED = Path(__file__).resolve().parents[2] / "data" / "ua" / "generated"

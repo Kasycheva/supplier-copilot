@@ -25,6 +25,7 @@ from supplier_copilot.invoices.extract_llm import extract_llm
 from supplier_copilot.invoices.extract_pdf import extract_pdf
 from supplier_copilot.invoices.graph import Deps, build_graph
 from supplier_copilot.invoices.normalize import match_line
+from supplier_copilot.invoices.validate import check_invoice
 
 
 def _expected(dataset: str) -> tuple[Path, list[dict]]:
@@ -78,11 +79,18 @@ def evaluate(dataset: str) -> None:
     out, expected = _expected(dataset)
     with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
         catalog = repo.load_catalog(conn)
+    vat_rate = load_dataset(DATA_ROOT / dataset).company.vat_rate
+    discrepancies = json.loads((out / "expected" / "discrepancies.json").read_text(encoding="utf-8"))
+    # Шаг «Проверить» видит только ошибки внутри самой накладной; остальное — сверка с договором (этап 6)
+    should_flag = {d["invoice_file"] for d in discrepancies if d["kind"] in ("arithmetic_error", "vat_non_payer")}
+    flagged: set[str] = set()
     fields_ok = lines_total = lines_ok = matched = mismatched = 0
     for inv in expected:
         x = extract_pdf((out / inv["file"]).read_bytes())
         fields_ok += (x.number, str(x.invoice_date), x.total) == (inv["number"], inv["date"], Decimal(inv["total"]))
         supplier = catalog.supplier_by_name(x.supplier_name)
+        if check_invoice(x, vat_payer=catalog.suppliers[supplier]["vat_payer"], vat_rate=vat_rate):
+            flagged.add(inv["file"])
         for a, b in zip(x.lines, inv["lines"], strict=True):
             lines_total += 1
             lines_ok += (a.written_name, a.amount) == (b["name"], Decimal(b["amount"]))
@@ -94,6 +102,10 @@ def evaluate(dataset: str) -> None:
     print(f"распознавание: шапка верна в {fields_ok}/{len(expected)} накладных, строки {lines_ok}/{lines_total}")
     undecided = goods - matched - mismatched
     print(f"нормализация: верно {matched}/{goods} строк товара, ошибочно {mismatched}, без решения {undecided}")
+    print(
+        f"проверка арифметики и ПДВ: найдено {len(flagged & should_flag)}/{len(should_flag)} заложенных, "
+        f"ложных тревог {len(flagged - should_flag)}"
+    )
 
 
 def evaluate_photos(dataset: str) -> None:

@@ -126,7 +126,7 @@ def build_graph(deps: Deps, checkpointer=None):
                         ),
                     )
                 )
-            # ✍️ Шаг Марии: арифметика и ПДВ
+            # Арифметика и ПДВ (invoices/validate.py)
             issues += check_invoice(invoice, vat_payer=s["vat_payer"], vat_rate=deps.vat_rate)
         return {"issues": [_dump(i) for i in issues]}
 

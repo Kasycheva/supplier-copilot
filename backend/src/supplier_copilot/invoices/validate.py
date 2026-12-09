@@ -1,60 +1,81 @@
-"""Шаг графа «Проверить накладную». ✍️ ЭТОТ ФАЙЛ ПИШЕТ МАРИЯ.
+"""Шаг графа «Проверить накладную»: арифметика и ПДВ.
 
-Задача: найти в распознанной накладной арифметические ошибки и ошибки ПДВ.
-Модель здесь не нужна — только обычные правила, которые бухгалтер проверяет глазами.
+Модель здесь не нужна — только правила, которые бухгалтер проверяет глазами.
+Деньги — Decimal и округление до копеек «половина вверх», как в бухгалтерии.
 
-Как понять, что готово:
-    cd backend
-    uv run pytest tests/test_validate.py -v
-Когда все тесты станут зелёными (PASSED), удалите строку `pytestmark = ...` в начале tests/test_validate.py.
-
-Подсказки по синтаксису Python (с аналогиями из JavaScript):
-
-    issues = []                          # const issues = []
-    issues.append(Issue(...))            # issues.push({...})
-    for line in invoice.lines:           # for (const line of invoice.lines) {
-        if line.kind == "goods":         #   if (line.kind === "goods") {
-            ...                          #   }  ← блоки задаются отступом, а не { }
-    total = sum(x.amount for x in lst)   # lst.reduce((s, x) => s + x.amount, 0)
-    a != b                               # a !== b
-    not vat_payer                        # !vatPayer
-    f"Рядок {n}: сума {x}"               # `Рядок ${n}: сума ${x}`
-
-Деньги — Decimal (как калькулятор, без ошибок float). Для округления до копеек:
-    money(qty * price)                   # 8 × 1150.00 → Decimal("9200.00")
+Правила:
+    line_amount    сумма строки = кількість × ціна (для товаров и доставки)
+    subtotal       «Разом без ПДВ» = сумма всех строк
+    vat_non_payer  неплательщик ПДВ не должен выставлять ПДВ
+    vat            у плательщика ПДВ = Разом × ставка
+    total          «Всього» = Разом + ПДВ
 """
 
 from decimal import Decimal
 
-from supplier_copilot.datagen.money import money  # noqa: F401  (пригодится)
+from supplier_copilot.datagen.money import fmt_money, fmt_qty, money
 from supplier_copilot.invoices.schemas import ExtractedInvoice, Issue
 
 
 def check_invoice(invoice: ExtractedInvoice, vat_payer: bool, vat_rate: Decimal) -> list[Issue]:
-    """Возвращает список найденных проблем. Пустой список = накладная в порядке.
-
-    invoice    — распознанная накладная: invoice.lines, invoice.subtotal, invoice.vat, invoice.total
-    vat_payer  — является ли поставщик плательщиком ПДВ (из справочника)
-    vat_rate   — ставка ПДВ в процентах, например Decimal("20")
-
-    Нужно проверить 5 правил. Для каждой проблемы — Issue(code=..., message=..., line_no=...):
-
-    1. code="line_amount": для каждой строки kind "goods" или "delivery"
-       сумма строки (line.amount) должна быть равна money(line.qty * line.price).
-       Укажите line_no=line.line_no.
-    2. code="subtotal": сумма всех line.amount должна быть равна invoice.subtotal.
-    3. code="vat_non_payer": если поставщик НЕ плательщик ПДВ, а invoice.vat больше нуля.
-    4. code="vat": если поставщик плательщик ПДВ, invoice.vat должен быть равен
-       money(invoice.subtotal * vat_rate / 100).
-    5. code="total": invoice.subtotal + invoice.vat должно быть равно invoice.total.
-
-    message — понятный человеку текст по-украински, например:
-       "Рядок 3: 5 × 310,00 = 1 550,00, а в накладній 1 650,00"
-    """
+    """Список найденных проблем. Пустой список — накладная в порядке."""
     issues: list[Issue] = []
-    # TODO (Мария): правило 1 — суммы строк
-    # TODO (Мария): правило 2 — разом без ПДВ
-    # TODO (Мария): правило 3 — ПДВ у неплатника
-    # TODO (Мария): правило 4 — сума ПДВ
-    # TODO (Мария): правило 5 — всього до сплати
+
+    for line in invoice.lines:
+        if line.kind == "discount":
+            continue  # у скидки нет «кількість × ціна»: это одна сумма
+        expected = money(line.qty * line.price)
+        if expected != line.amount:
+            issues.append(
+                Issue(
+                    code="line_amount",
+                    line_no=line.line_no,
+                    message=(
+                        f"Рядок {line.line_no}: {fmt_qty(line.qty)} × {fmt_money(line.price)} = "
+                        f"{fmt_money(expected)}, а в накладній {fmt_money(line.amount)}"
+                    ),
+                )
+            )
+
+    lines_sum = sum((line.amount for line in invoice.lines), Decimal(0))
+    if lines_sum != invoice.subtotal:
+        issues.append(
+            Issue(
+                code="subtotal",
+                message=f"Сума рядків {fmt_money(lines_sum)}, а «Разом без ПДВ» {fmt_money(invoice.subtotal)}",
+            )
+        )
+
+    if not vat_payer and invoice.vat > 0:
+        issues.append(
+            Issue(
+                code="vat_non_payer",
+                message=f"Постачальник не є платником ПДВ, але нараховано ПДВ {fmt_money(invoice.vat)}",
+            )
+        )
+
+    if vat_payer:
+        expected_vat = money(invoice.subtotal * vat_rate / 100)
+        if expected_vat != invoice.vat:
+            issues.append(
+                Issue(
+                    code="vat",
+                    message=(
+                        f"ПДВ {fmt_qty(vat_rate)}% від {fmt_money(invoice.subtotal)} = {fmt_money(expected_vat)}, "
+                        f"а в накладній {fmt_money(invoice.vat)}"
+                    ),
+                )
+            )
+
+    if invoice.subtotal + invoice.vat != invoice.total:
+        issues.append(
+            Issue(
+                code="total",
+                message=(
+                    f"{fmt_money(invoice.subtotal)} + ПДВ {fmt_money(invoice.vat)} = "
+                    f"{fmt_money(invoice.subtotal + invoice.vat)}, а «Всього» {fmt_money(invoice.total)}"
+                ),
+            )
+        )
+
     return issues
