@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     embedding_model: str = "gemini-embedding-2"
     llm_timeout_s: float = 60  # без ограничения запрос на бесплатном тарифе может ждать минутами
     llm_max_retries: int = 2  # 1 = без повторов (0 у Google значит «5 повторов по умолчанию»)
+    # Запросов в минуту (бесплатный ключ: gemini-3.6-flash — 5/мин, проверено 2026-12-09). Платный ключ — поднять.
+    llm_rpm: int = 4
+    llm_extract_rpm: int = 10
     google_api_key: SecretStr | None = None
 
     # База данных (Neon). Две строки подключения — см. docs/design/02-baza.md

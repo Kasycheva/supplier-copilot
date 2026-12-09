@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
-from functools import lru_cache
 from typing import Annotated
 
 import psycopg
@@ -20,20 +19,14 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 
+from supplier_copilot.company import vat_rate
 from supplier_copilot.config import Settings, get_settings
-from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.db.admin import DATA_ROOT
 from supplier_copilot.invoices import repository as repo
 from supplier_copilot.invoices.graph import Deps, build_graph, review_payload
 from supplier_copilot.invoices.schemas import ReviewDecision
 
 router = APIRouter(prefix="/api/invoices", tags=["invoices"])
 ALLOWED = {"application/pdf", "image/jpeg", "image/png"}
-
-
-@lru_cache
-def _vat_rate(dataset: str):
-    return load_dataset(DATA_ROOT / dataset).company.vat_rate
 
 
 @contextmanager
@@ -43,7 +36,7 @@ def _graph(settings: Settings):
         raise HTTPException(503, "База не настроена")
     url = settings.database_url_app.get_secret_value()
     with PostgresSaver.from_conn_string(url) as checkpointer, psycopg.connect(url, autocommit=True) as conn:
-        deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=_vat_rate(settings.dataset))
+        deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=vat_rate(settings.dataset))
         yield build_graph(deps, checkpointer=checkpointer), conn
 
 
