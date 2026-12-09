@@ -1,10 +1,12 @@
 """Единственное место, где создаются модель и эмбеддинги. Провайдер, модели, тайм-аут, повторы — из настроек."""
 
+import asyncio
 import re
+import threading
 import time
 from collections import deque
 
-from langchain_core.rate_limiters import InMemoryRateLimiter
+from langchain_core.rate_limiters import BaseRateLimiter
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from supplier_copilot.config import Settings
@@ -45,15 +47,43 @@ def chat_model(settings: Settings, model: str | None = None) -> ChatGoogleGenera
     )
 
 
-_limiters: dict[str, InMemoryRateLimiter] = {}
+class SlidingWindowLimiter(BaseRateLimiter):
+    """Не больше N запросов за любые 60 секунд.
+
+    Стандартный InMemoryRateLimiter стартует с пустым «запасом» и заставляет ждать даже перед первым
+    запросом (при 4 в минуту — 15 с). Здесь первые N запросов идут сразу, ждём только при исчерпании лимита.
+    """
+
+    def __init__(self, per_minute: int):
+        self.per_minute = per_minute
+        self._times: deque[float] = deque()
+        self._lock = threading.Lock()
+
+    def acquire(self, *, blocking: bool = True) -> bool:
+        while True:
+            with self._lock:
+                now = time.monotonic()
+                while self._times and now - self._times[0] >= 60:
+                    self._times.popleft()
+                if len(self._times) < self.per_minute:
+                    self._times.append(now)
+                    return True
+                wait = 60 - (now - self._times[0])
+            if not blocking:
+                return False
+            time.sleep(max(0.2, wait))
+
+    async def aacquire(self, *, blocking: bool = True) -> bool:
+        return await asyncio.to_thread(self.acquire, blocking=blocking)
 
 
-def _limiter(model: str, per_minute: int) -> InMemoryRateLimiter:
+_limiters: dict[str, SlidingWindowLimiter] = {}
+
+
+def _limiter(model: str, per_minute: int) -> SlidingWindowLimiter:
     """Один ограничитель на модель на весь процесс: запросы не чаще лимита бесплатного тарифа."""
     if model not in _limiters:
-        _limiters[model] = InMemoryRateLimiter(
-            requests_per_second=per_minute / 60, check_every_n_seconds=0.2, max_bucket_size=1
-        )
+        _limiters[model] = SlidingWindowLimiter(per_minute)
     return _limiters[model]
 
 

@@ -35,6 +35,7 @@ def test_contract_is_read_clause_by_clause(path: Path):
 
 def test_numbers_are_normalized():
     assert _numbers("від 10 000,00 грн за 14 днів") == {"10000", "14"}
+    assert _numbers("з 10 до 100, ставка 20%, ціна 0,10") == {"10", "100", "20", "0.1"}  # 10 ≠ 100 ≠ 1
 
 
 def test_invented_number_is_caught():

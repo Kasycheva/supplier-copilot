@@ -83,8 +83,15 @@ def _cos(a: list[float], b: list[float]) -> float:
 
 def _numbers(text: str) -> set[str]:
     """Числа из текста в едином виде: '10 000,00' и '10000' → '10000'."""
-    found = re.findall(r"\d[\d\s ]*(?:[.,]\d+)?", text)
-    return {re.sub(r"[\s ]", "", n).replace(",", ".").rstrip("0").rstrip(".") or "0" for n in found}
+    result = set()
+    for raw in re.findall(r"\d[\d\s ]*(?:[.,]\d+)?", text):
+        n = re.sub(r"[\s ]", "", raw).replace(",", ".")
+        if "." in n:  # нули отрезаем только после запятой: 10,00 → 10, но 10 остаётся 10
+            n = n.rstrip("0").rstrip(".")
+        whole, _, frac = n.partition(".")
+        whole = whole.lstrip("0") or "0"  # 007 → 7, но 0,1 остаётся 0.1
+        result.add(f"{whole}.{frac}" if frac else whole)
+    return result
 
 
 def verify_changes(changes: list[Change], old_bodies: dict[str, str], new_bodies: dict[str, str]) -> list[Change]:
