@@ -1,7 +1,7 @@
-"""Лимит запросов к агенту на посетителя (защита бесплатной квоты модели в публичном демо).
+"""Ліміт запитів до агента на відвідувача (захист безкоштовної квоти моделі в публічній версії).
 
-Счётчики — в service.rate_limits под отдельной ролью sc_limits (у неё нет доступа к данным).
-Посетитель определяется по хешу IP: сам адрес не хранится.
+Лічильники — у service.rate_limits під окремою роллю sc_limits (у неї немає доступу до даних).
+Відвідувач визначається за хешем IP: сама адреса не зберігається.
 """
 
 from __future__ import annotations
@@ -18,9 +18,9 @@ def client_key(ip: str, settings: Settings) -> str:
 
 
 def take(key: str, settings: Settings) -> tuple[bool, int]:
-    """Засчитывает запрос. Возвращает (разрешён ли, сколько осталось в этом часу)."""
+    """Зараховує запит. Повертає (чи дозволено, скільки лишилося в цю годину)."""
     if settings.database_url_limits is None:
-        return True, settings.agent_requests_per_hour  # локально без базы лимитов — без ограничения
+        return True, settings.agent_requests_per_hour  # локально без бази лімітів — без обмеження
     with psycopg.connect(settings.database_url_limits.get_secret_value(), autocommit=True) as conn:
         used = conn.execute(
             "INSERT INTO service.rate_limits (client_key, window_start, requests)"
@@ -29,7 +29,7 @@ def take(key: str, settings: Settings) -> tuple[bool, int]:
             " RETURNING requests",
             (key,),
         ).fetchone()[0]
-        # Старые окна больше не нужны: счётчики не копятся бесконечно
+        # Старі вікна більше не потрібні: лічильники не накопичуються безкінечно
         conn.execute("DELETE FROM service.rate_limits WHERE window_start < now() - interval '1 day'")
     limit = settings.agent_requests_per_hour
     return used <= limit, max(0, limit - used)

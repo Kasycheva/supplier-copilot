@@ -1,7 +1,7 @@
-"""Тесты базы в Neon: права ролей и загруженные справочники.
+"""Тести бази в Neon: права ролей і завантажені довідники.
 
-Нужны строки подключения в backend/.env. Без них тесты пропускаются (например, в GitHub Actions).
-Тесты только читают данные или проверяют, что запрещённые действия действительно запрещены.
+Потрібні рядки підключення в backend/.env. Без них тести пропускаються (наприклад, у GitHub Actions).
+Тести лише читають дані або перевіряють, що заборонені дії справді заборонені.
 """
 
 import psycopg
@@ -16,7 +16,7 @@ pytestmark = [
     pytest.mark.db,
     pytest.mark.skipif(
         not (settings.database_url_agent and settings.database_url_app and settings.database_url_limits),
-        reason="нет строк подключения к базе в backend/.env",
+        reason="немає підключення до бази в backend/.env",
     ),
 ]
 
@@ -63,7 +63,7 @@ def test_limits_role_cannot_read_data():
 
 
 def test_synonyms_lead_to_one_product():
-    """Разные написания одной муки находятся по нормализованному ключу и ведут к одному товару."""
+    """Різні написання одного борошна знаходяться за нормалізованим ключем і ведуть до одного товару."""
     with connect(settings.database_url_app) as conn:
         rows = conn.execute(
             "SELECT DISTINCT p.code FROM core.product_synonyms s JOIN core.products p ON p.id = s.product_id"

@@ -1,8 +1,8 @@
-"""Задать вопрос агенту: подключения, контекст, запуск графа.
+"""Поставити запитання агентові: підключення, контекст, запуск графа.
 
-Два подключения с разными правами:
-- роль агента (sc_agent): только чтение витрин agent.* — ей выполняется SQL, который написала модель;
-- роль приложения (sc_app): наш собственный код поиска по договорам.
+Два підключення з різними правами:
+- роль агента (sc_agent): лише читання вітрин agent.* — нею виконується SQL, який написала модель;
+- роль застосунку (sc_app): наш власний код пошуку в договорах.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ class AgentReply(BaseModel):
 
 def ask(question: str, settings: Settings) -> AgentReply:
     if settings.database_url_agent is None or settings.database_url_app is None:
-        raise RuntimeError("База не настроена")
+        raise RuntimeError("База не налаштована")
     started = time.perf_counter()
     with (
         psycopg.connect(settings.database_url_agent.get_secret_value(), autocommit=True) as agent_conn,

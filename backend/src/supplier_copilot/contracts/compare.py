@@ -1,13 +1,13 @@
-"""Граф сравнения двух редакций договора (LangGraph).
+"""Граф порівняння двох редакцій договору (LangGraph).
 
     START → load → match → diff → assess → verify → save → END
 
-- match  (код): пункты сопоставляются ПО СМЫСЛУ (отпечатки), а не по номеру — перенумерация не ломает сравнение;
-- diff   (код): добавлено / убрано / изменено / перенумеровано; цены сравниваются, приведённые к цене с ПДВ;
-- assess (модель): оценка изменённых формулировок для покупателя 🟢🔴⚪ и короткое объяснение;
-- verify (код): цитаты — точные строки из документов; каждое число в объяснении модели должно быть в цитатах,
-                иначе объяснение заменяется нейтральным (модель не может «придумать» условие);
-- save   (код): готовый результат хранится в базе — в демо ответ мгновенный, без вызова модели.
+- match  (код): пункти зіставляються ЗА ЗМІСТОМ (відбитки), а не за номером — перенумерація не ламає порівняння;
+- diff   (код): додано / прибрано / змінено / перенумеровано; ціни порівнюються, приведені до ціни з ПДВ;
+- assess (модель): оцінка змінених формулювань для покупця 🟢🔴⚪ і коротке пояснення;
+- verify (код): цитати — точні рядки з документів; кожне число в поясненні моделі має бути в цитатах,
+                інакше пояснення замінюється нейтральним (модель не може «вигадати» умову);
+- save   (код): готовий результат зберігається в базі — у публічній версії відповідь миттєва, без виклику моделі.
 """
 
 from __future__ import annotations
@@ -29,12 +29,12 @@ from supplier_copilot.contracts.repository import load_contract
 from supplier_copilot.datagen.money import fmt_money, money
 from supplier_copilot.llm import chat_model
 
-SAME_MEANING = 0.85  # порог похожести отпечатков: ниже — это разные пункты
+SAME_MEANING = 0.85  # поріг схожості відбитків: нижче — це різні пункти
 
 
 class Change(BaseModel):
     change: Literal["added", "removed", "changed", "renumbered"]
-    assessment: Literal["good", "bad", "neutral"] | None = None  # None — ещё не оценено
+    assessment: Literal["good", "bad", "neutral"] | None = None  # None — ще не оцінено
     topic: str
     clause_old: str | None
     clause_new: str | None
@@ -82,23 +82,23 @@ def _cos(a: list[float], b: list[float]) -> float:
 
 
 def _numbers(text: str) -> set[str]:
-    """Числа из текста в едином виде: '10 000,00' и '10000' → '10000'."""
+    """Числа з тексту в єдиному вигляді: '10 000,00' і '10000' → '10000'."""
     result = set()
     for raw in re.findall(r"\d[\d\s ]*(?:[.,]\d+)?", text):
         n = re.sub(r"[\s ]", "", raw).replace(",", ".")
-        if "." in n:  # нули отрезаем только после запятой: 10,00 → 10, но 10 остаётся 10
+        if "." in n:  # нулі відрізаємо лише після коми: 10,00 → 10, але 10 лишається 10
             n = n.rstrip("0").rstrip(".")
         whole, _, frac = n.partition(".")
-        whole = whole.lstrip("0") or "0"  # 007 → 7, но 0,1 остаётся 0.1
+        whole = whole.lstrip("0") or "0"  # 007 → 7, але 0,1 лишається 0.1
         result.add(f"{whole}.{frac}" if frac else whole)
     return result
 
 
 def verify_changes(changes: list[Change], old_bodies: dict[str, str], new_bodies: dict[str, str]) -> list[Change]:
-    """Защита от выдумок модели.
+    """Захист від вигадок моделі.
 
-    1. Цитаты — точные строки из документов (по номеру пункта).
-    2. Каждое число в объяснении модели должно встречаться в цитатах; иначе объяснение заменяется нейтральным.
+    1. Цитати — точні рядки з документів (за номером пункту).
+    2. Кожне число в поясненні моделі має траплятися в цитатах; інакше пояснення замінюється нейтральним.
     """
     for c in changes:
         if c.clause_old in old_bodies and c.quote_old != old_bodies[c.clause_old]:
@@ -115,7 +115,7 @@ def verify_changes(changes: list[Change], old_bodies: dict[str, str], new_bodies
 
 
 def build_compare_graph(conn: psycopg.Connection, settings: Settings):
-    rate = vat_rate(settings.dataset)  # ставка из профиля компании, а не из кода
+    rate = vat_rate(settings.dataset)  # ставка з профілю компанії, а не з коду
 
     def _with_vat(price: Decimal, contract: dict) -> Decimal:
         if not contract["vat_payer"] or contract["prices_include_vat"]:
@@ -128,14 +128,14 @@ def build_compare_graph(conn: psycopg.Connection, settings: Settings):
     def match(state: CompareState) -> dict:
         old, new = list(state["old"]["clauses"]), list(state["new"]["clauses"])
         pairs: list[dict] = []
-        # 1) одинаковый текст — один и тот же пункт (даже если номер другой)
+        # 1) однаковий текст — той самий пункт (навіть якщо номер інший)
         for n in list(new):
             o = next((o for o in old if o["body"] == n["body"]), None)
             if o:
                 pairs.append({"old": o, "new": n})
                 old.remove(o)
                 new.remove(n)
-        # 2) похожий смысл: взаимно лучшие пары с похожестью выше порога
+        # 2) схожий зміст: взаємно найкращі пари зі схожістю вище порога
         while old and new:
             best = max(((o, n, _cos(o["embedding"], n["embedding"])) for o in old for n in new), key=lambda t: t[2])
             if best[2] < SAME_MEANING:
@@ -144,7 +144,7 @@ def build_compare_graph(conn: psycopg.Connection, settings: Settings):
             old.remove(best[0])
             new.remove(best[1])
         pairs += [{"old": o, "new": None} for o in old] + [{"old": None, "new": n} for n in new]
-        for p in pairs:  # отпечатки дальше не нужны — не тащим их в состояние
+        for p in pairs:  # відбитки далі не потрібні — не тягнемо їх у стан
             for side in ("old", "new"):
                 if p[side]:
                     p[side] = {k: v for k, v in p[side].items() if k != "embedding"}
@@ -185,13 +185,13 @@ def build_compare_graph(conn: psycopg.Connection, settings: Settings):
                 )
             )
 
-        # Цены (код, не модель): сравниваем цену с ПДВ, иначе «360 без ПДВ» выглядит дешевле «420 з ПДВ»
+        # Ціни (код, не модель): порівнюємо ціну з ПДВ, інакше «360 без ПДВ» виглядає дешевшим за «420 з ПДВ»
         old_c, new_c = state["old"], state["new"]
         old_p = {p["product_code"]: p for p in old_c["prices"]}
         new_p = {p["product_code"]: p for p in new_c["prices"]}
 
-        # Смена способа указания цены (з ПДВ ↔ без ПДВ) — оценивает код, не модель.
-        # Проверено на эталоне: модель считает это «просто формулировкой» и пропускает скрытое подорожание.
+        # Зміну способу вказання ціни (з ПДВ ↔ без ПДВ) оцінює код, не модель.
+        # Перевірено на еталоні: модель вважає це «просто формулюванням» і пропускає приховане подорожчання.
         if old_c["vat_payer"] and old_c["prices_include_vat"] != new_c["prices_include_vat"]:
             common = [c for c in old_p if c in new_p]
             before = sum((_with_vat(Decimal(old_p[c]["price"]), old_c) for c in common), Decimal(0))
@@ -266,7 +266,7 @@ def build_compare_graph(conn: psycopg.Connection, settings: Settings):
                 changes[item.index].assessment = item.assessment
                 changes[item.index].summary = item.summary
                 changes[item.index].source = "llm"
-        for i in todo:  # модель пропустила пункт — честно говорим, что не оценено
+        for i in todo:  # модель пропустила пункт — чесно кажемо, що не оцінено
             if changes[i].assessment is None:
                 changes[i].assessment, changes[i].verified = "neutral", False
                 changes[i].summary = "Зміну не вдалося оцінити автоматично — перевірте вручну."
@@ -327,12 +327,12 @@ def latest_versions(conn: psycopg.Connection, supplier_code: str) -> tuple[int, 
         (supplier_code,),
     ).fetchall()
     if len(rows) < 2:
-        raise ValueError(f"У поставщика {supplier_code} меньше двух редакций договора")
+        raise ValueError(f"У постачальника {supplier_code} менше двох редакцій договору")
     return rows[1][0], rows[0][0]
 
 
 def compare(conn: psycopg.Connection, settings: Settings, supplier_code: str, refresh: bool = False) -> dict:
-    """Сравнение двух последних редакций. Сохранённый результат берётся из базы, если refresh=False."""
+    """Порівняння двох останніх редакцій. Збережений результат береться з бази, якщо refresh=False."""
     old_id, new_id = latest_versions(conn, supplier_code)
     if not refresh:
         row = conn.execute(
@@ -364,7 +364,7 @@ def print_comparison(supplier_code: str, refresh: bool = False) -> None:
 
 
 def evaluate(dataset: str) -> None:
-    """Сравнение всех поставщиков против эталона contract_changes.json."""
+    """Порівняння всіх постачальників з еталоном contract_changes.json."""
     from supplier_copilot.db.admin import DATA_ROOT
 
     settings = Settings()
@@ -390,8 +390,8 @@ def evaluate(dataset: str) -> None:
                         assessed_ok += ok
                         if not ok:
                             print(
-                                f"  оценка расходится: {supplier} {exp['topic']}: ожидалось {exp['assessment']}, "
-                                f"получено {c['assessment']}"
+                                f"  оцінка не збігається: {supplier} {exp['topic']}: очікувалося {exp['assessment']}, "
+                                f"отримано {c['assessment']}"
                             )
                         break
                 else:
@@ -400,4 +400,4 @@ def evaluate(dataset: str) -> None:
                         f" ({exp['clause_v1']} → {exp['clause_v2']})"
                     )
             extra += len(ours) - len(used)
-    print(f"изменений найдено: {found}/{total}, оценка верна: {assessed_ok}/{found}, лишних: {extra}")
+    print(f"змін знайдено: {found}/{total}, оцінка правильна: {assessed_ok}/{found}, зайвих: {extra}")

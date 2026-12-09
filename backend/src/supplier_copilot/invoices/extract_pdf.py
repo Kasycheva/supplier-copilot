@@ -1,7 +1,7 @@
-"""Распознавание текстовой PDF-накладной кодом (pdfplumber), без модели: быстро, бесплатно, точно.
+"""Розпізнавання текстової PDF-накладної кодом (pdfplumber), без моделі: швидко, безкоштовно, точно.
 
-Работает для знакомого макета «видаткова накладна». Если документ не похож
-(нет текстового слоя, скан, другой макет) — бросаем NotRecognized, и граф передаёт файл модели.
+Працює для знайомого макета «видаткова накладна». Якщо документ не схожий
+(немає текстового шару, скан, інший макет) — кидаємо NotRecognized, і граф передає файл моделі.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ MONTHS = {
 
 
 class NotRecognized(Exception):
-    """Документ нельзя надёжно разобрать кодом — нужна модель."""
+    """Документ не можна надійно розібрати кодом — потрібна модель."""
 
 
 def parse_amount(text: str) -> Decimal:
@@ -66,17 +66,17 @@ def extract_pdf(content: bytes) -> ExtractedInvoice:
         tables = [t for page in doc.pages for t in page.extract_tables()]
 
     if "НАКЛАДНА" not in text:
-        raise NotRecognized("нет текстового слоя или это не накладная")
+        raise NotRecognized("немає текстового шару або це не накладна")
 
     number = re.search(r"НАКЛАДНА\s*№\s*(\S+)", text)
     day = re.search(r"від\s+(\d{1,2})\s+(\w+)\s+(\d{4})", text)
     if not number or not day or day.group(2) not in MONTHS:
-        raise NotRecognized("не найдены номер или дата")
+        raise NotRecognized("не знайдено номер або дату")
     invoice_date = date(int(day.group(3)), MONTHS[day.group(2)], int(day.group(1)))
 
     supplier_block = re.search(r"^Постачальник:\s*(.+)\n(.+)$", text, flags=re.MULTILINE)
     if not supplier_block:
-        raise NotRecognized("не найден постачальник")
+        raise NotRecognized("не знайдено постачальника")
     vat_note = (
         "Не є платником ПДВ"
         if "Не є платником ПДВ" in supplier_block.group(2)
@@ -85,7 +85,7 @@ def extract_pdf(content: bytes) -> ExtractedInvoice:
 
     table = next((t for t in tables if t and t[0] and (t[0][0] or "").strip() == "№"), None)
     if not table:
-        raise NotRecognized("не найдена таблица товаров")
+        raise NotRecognized("не знайдено таблиці товарів")
     lines = []
     for row in table[1:]:
         cells = [(c or "").replace("\n", " ").strip() for c in row]
@@ -106,13 +106,13 @@ def extract_pdf(content: bytes) -> ExtractedInvoice:
             )
         )
     if not lines:
-        raise NotRecognized("таблица пустая")
+        raise NotRecognized("таблиця порожня")
 
     vat_shown = "ПДВ" in text and _total(text, r"ПДВ\s*\d+%:") is not None
     total = _total(text, r"Всього з ПДВ:") if vat_shown else _total(text, r"Всього \(без ПДВ\):")
     subtotal = _total(text, r"Разом без ПДВ:") if vat_shown else total
     if total is None or subtotal is None:
-        raise NotRecognized("не найдены итоги")
+        raise NotRecognized("не знайдено підсумків")
 
     return ExtractedInvoice(
         number=number.group(1),

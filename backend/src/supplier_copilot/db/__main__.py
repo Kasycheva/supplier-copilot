@@ -1,7 +1,7 @@
 """uv run python -X utf8 -m supplier_copilot.db {setup|roles|migrate|checkpoints|seed|status|reset-documents}
 
-reset-documents удаляет загруженные документы (накладные, договоры, акты и посчитанное из них) —
-только с явным подтверждением: --yes
+reset-documents видаляє завантажені документи (накладні, договори, акти й пораховане з них) —
+лише з явним підтвердженням: --yes
 """
 
 import argparse
@@ -11,16 +11,16 @@ from supplier_copilot.db import admin
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Администрирование базы")
+    parser = argparse.ArgumentParser(description="Адміністрування бази")
     parser.add_argument(
         "command", choices=["setup", "roles", "migrate", "checkpoints", "seed", "status", "reset-documents"]
     )
-    parser.add_argument("--dataset", default="ua", help="набор справочников в data/")
-    parser.add_argument("--yes", action="store_true", help="подтверждение для reset-documents")
+    parser.add_argument("--dataset", default="ua", help="набір довідників у data/")
+    parser.add_argument("--yes", action="store_true", help="підтвердження для reset-documents")
     args = parser.parse_args()
 
     if args.command == "reset-documents" and not args.yes:
-        raise SystemExit("reset-documents удалит все загруженные документы. Повторите с --yes, если вы уверены.")
+        raise SystemExit("reset-documents видалить усі завантажені документи. Повторіть із --yes, якщо ви впевнені.")
 
     steps = {
         "roles": ["roles"],
@@ -32,7 +32,7 @@ def main() -> None:
         "setup": ["roles", "migrate", "checkpoints", "seed", "status"],
     }[args.command]
     for step in steps:
-        settings = Settings()  # читаем .env заново: шаг roles мог его дополнить
+        settings = Settings()  # читаємо .env заново: крок roles міг його доповнити
         print(f"== {step}")
         actions = {
             "roles": admin.ensure_roles,

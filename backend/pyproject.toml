@@ -1,7 +1,7 @@
 [project]
 name = "supplier-copilot"
 version = "0.1.0"
-description = "AI-помощник по поставщикам: договоры, накладные, сверка цен и ПДВ."
+description = "AI-помічник із постачальників: договори, накладні, звірка цін і ПДВ."
 authors = [
     { name = "Maria Kasycheva", email = "167572285+Kasycheva@users.noreply.github.com" }
 ]
@@ -37,12 +37,12 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["db: тесты с настоящей базой Neon (нужны строки подключения в backend/.env)"]
+markers = ["db: тести зі справжньою базою Neon (потрібні рядки підключення в backend/.env)"]
 
 [tool.ruff]
 line-length = 120
 target-version = "py312"
 
 [tool.ruff.lint]
-# E/F — ошибки, I — порядок импортов, UP — современный синтаксис, B — частые баги
+# E/F — помилки, I — порядок імпортів, UP — сучасний синтаксис, B — часті баги
 select = ["E", "F", "I", "UP", "B"]

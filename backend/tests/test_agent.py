@@ -1,8 +1,8 @@
-"""Агент: контекст из базы, лимит запросов, API.
+"""Агент: контекст із бази, ліміт запитів, API.
 
-Тесты с настоящей моделью тратят дневную квоту Gemini, поэтому включаются отдельно:
+Тести зі справжньою моделлю витрачають денну квоту Gemini, тому вмикаються окремо:
     RUN_LLM_TESTS=1 uv run pytest tests/test_agent.py
-Полная проверка качества — эталонные вопросы: python -m supplier_copilot.agent eval ua
+Повна перевірка якості — еталонні запитання: python -m supplier_copilot.agent eval ua
 """
 
 import os
@@ -18,14 +18,14 @@ from supplier_copilot.api.main import app
 from supplier_copilot.config import Settings, get_settings
 
 settings = Settings()
-needs_db = pytest.mark.skipif(settings.database_url_agent is None, reason="нет строк подключения к базе в backend/.env")
-needs_llm = pytest.mark.skipif(os.environ.get("RUN_LLM_TESTS") != "1", reason="тесты с моделью: RUN_LLM_TESTS=1")
+needs_db = pytest.mark.skipif(settings.database_url_agent is None, reason="немає підключення до бази в backend/.env")
+needs_llm = pytest.mark.skipif(os.environ.get("RUN_LLM_TESTS") != "1", reason="тести з моделлю: RUN_LLM_TESTS=1")
 client = TestClient(app)
 
 
 @needs_db
 def test_context_is_read_from_database():
-    """Агент узнаёт о витринах из самой базы — и видит только витрины agent.*."""
+    """Агент дізнається про вітрини із самої бази — і бачить лише вітрини agent.*."""
     with psycopg.connect(settings.database_url_agent.get_secret_value()) as conn:
         ctx = load_context(conn)
     assert {"invoice_lines", "contract_clauses", "suppliers", "act_lines"} <= ctx.view_names
@@ -91,7 +91,7 @@ def test_agent_sql_is_read_only():
 
 
 def test_query_money_is_rounded_before_model_sees_it():
-    """avg() в SQL даёт длинную дробь — в код модели попадают копейки, а не 1104.1666…"""
+    """avg() у SQL дає довгий дріб — у відповідь моделі потрапляють копійки, а не 1104.1666…"""
     from decimal import Decimal
 
     from supplier_copilot.agent.graph import _json_default

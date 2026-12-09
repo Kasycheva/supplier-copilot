@@ -1,11 +1,11 @@
-"""Сверка каждой накладной с договором, письмами об изменении цен и актами приёмки.
+"""Звірка кожної накладної з договором, листами про зміну цін і актами приймання.
 
-Идея та же, что в генераторе, только наоборот: по договору и акту строим «правильную» накладную —
-договорные цены (с приведением ПДВ), фактически принятое количество, скидка и доставка по условиям,
-правильная арифметика и ПДВ. Переплата = итог накладной − итог правильной накладной.
-Отдельно называем, ЧТО именно не так: цена выше договорной, двойной ПДВ, недовоз…
+Ідея та сама, що в генераторі, лише навпаки: за договором і актом будуємо «правильну» накладну —
+договірні ціни (з приведенням ПДВ), фактично прийняту кількість, знижку й доставку за умовами,
+правильну арифметику та ПДВ. Переплата = підсумок накладної − підсумок правильної накладної.
+Окремо називаємо, ЩО саме не так: ціна вища за договірну, подвійний ПДВ, недовіз…
 
-Всё считается кодом в Decimal. Модель здесь не участвует.
+Усе рахується кодом у Decimal. Модель тут не бере участі.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Contract:
     effective_to: date | None
     prices_include_vat: bool
     terms: ContractTerms
-    prices: dict[int, Decimal]  # product_id → цена как в спецификации
+    prices: dict[int, Decimal]  # product_id → ціна як у специфікації
 
 
 @dataclass
@@ -75,15 +75,15 @@ class Data:
     contracts: dict[int, Contract]
     notices: list[tuple[int, int, date, date, Decimal]]  # supplier, product, notice_date, effective_from, price
     acts: dict[int, list[tuple]]  # invoice_id → [(act_id, written_name, product_id, invoiced, actual)]
-    group_of: dict[int, str]  # product_id → название группы
+    group_of: dict[int, str]  # product_id → назва групи
     product_name: dict[int, str]
 
 
-# ---------- загрузка (несколько запросов на все данные) ----------
+# ---------- завантаження (кілька запитів на всі дані) ----------
 
 
 def refresh_terms(conn: psycopg.Connection) -> int:
-    """Пересчитывает условия (terms) всех договоров из их пунктов."""
+    """Перераховує умови (terms) усіх договорів з їхніх пунктів."""
     ids = [r[0] for r in conn.execute("SELECT id FROM core.contracts")]
     for cid in ids:
         clauses = [
@@ -138,7 +138,7 @@ def load_data(conn: psycopg.Connection) -> Data:
     return Data(list(invoices.values()), contracts, notices, acts, group_of, product_name)
 
 
-# ---------- сверка ----------
+# ---------- звірка ----------
 
 
 class Reconciler:
@@ -147,11 +147,11 @@ class Reconciler:
         self.rate = vat_rate
 
     def contract_price(self, contract: Contract, product_id: int, on: date) -> Decimal | None:
-        """Цена без ПДВ, которая должна стоять в накладной на эту дату."""
+        """Ціна без ПДВ, яка має стояти в накладній на цю дату."""
         price = contract.prices.get(product_id)
         if price is None:
             return None
-        for sid, pid, notice_date, eff, new_price in self.d.notices:  # письмо об изменении цены по договору
+        for sid, pid, notice_date, eff, new_price in self.d.notices:  # лист про зміну ціни за договором
             if (
                 sid == contract.supplier_id
                 and pid == product_id
@@ -174,7 +174,7 @@ class Reconciler:
         seen: dict[tuple[int, str], int] = {}
         for inv in self.d.invoices:
             key = (inv.supplier_id, inv.number)
-            if key in seen:  # та же накладная второй раз — к оплате вся сумма
+            if key in seen:  # та сама накладна вдруге — до оплати вся сума
                 findings.append(
                     Finding(
                         kind="duplicate",
@@ -218,7 +218,7 @@ class Reconciler:
                 )
             )
 
-        # Двойной ПДВ: договор «з ПДВ», а в накладной договорная цена стоит как цена без ПДВ
+        # Подвійний ПДВ: договір «з ПДВ», а в накладній договірна ціна стоїть як ціна без ПДВ
         goods = [ln for ln in inv.lines if ln.kind == "goods"]
         raw = [(ln, contract.prices.get(ln.product_id)) for ln in goods if ln.product_id in contract.prices]
         double_vat = inv.vat_payer and contract.prices_include_vat and raw and all(ln.price == p for ln, p in raw)
@@ -228,7 +228,7 @@ class Reconciler:
             )
         nxt = self.next_version(contract)
 
-        correct: list[tuple[int, Decimal, Decimal]] = []  # (product_id, qty, цена без ПДВ)
+        correct: list[tuple[int, Decimal, Decimal]] = []  # (product_id, qty, ціна без ПДВ)
         for ln in goods:
             if ln.amount != money(ln.qty * ln.price):
                 add(
@@ -240,7 +240,7 @@ class Reconciler:
             act_line = next((a for a in acts if a[1] == ln.written_name and a[3] > 0), None)
             price = self.contract_price(contract, ln.product_id, inv.invoice_date) if ln.product_id else None
 
-            if act_line and act_line[4] == 0:  # по акту не принято
+            if act_line and act_line[4] == 0:  # за актом не прийнято
                 replacement = next((a for a in acts if a[3] == 0 and a[4] > 0), None)
                 if replacement:
                     new_price = self.contract_price(contract, replacement[2], inv.invoice_date)
@@ -304,7 +304,7 @@ class Reconciler:
                     )
             correct.append((ln.product_id, qty, price))
 
-        # Правильная накладная: суммы, скидка, доставка, ПДВ — по условиям договора
+        # Правильна накладна: суми, знижка, доставка, ПДВ — за умовами договору
         amounts = [(pid, money(q * p)) for pid, q, p in correct]
         subtotal = sum((a for _, a in amounts), Decimal(0))
         disc = terms.discount
@@ -355,8 +355,8 @@ class Reconciler:
         correct_total = subtotal + (vat_of(subtotal, self.rate) if inv.vat_payer else Decimal(0))
         overpay = money(inv.total - correct_total)
         if found:
-            found[0].overpayment = overpay  # одна сумма на накладную; при нескольких причинах — на первую
-        elif overpay != 0:  # сумма не сходится, а понятной причины нет — честно показываем
+            found[0].overpayment = overpay  # одна сума на накладну; за кількох причин — на першу
+        elif overpay != 0:  # сума не сходиться, а зрозумілої причини немає — чесно показуємо
             add(
                 "unexplained",
                 None,
@@ -368,7 +368,7 @@ class Reconciler:
 
 
 def reconcile(conn: psycopg.Connection, vat_rate: Decimal) -> list[Finding]:
-    """Пересчитывает все расхождения и сохраняет их в core.findings."""
+    """Перераховує всі розбіжності й зберігає їх у core.findings."""
     findings = Reconciler(load_data(conn), vat_rate).run()
     with conn.transaction():
         conn.execute("DELETE FROM core.findings")

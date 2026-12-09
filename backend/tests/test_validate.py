@@ -1,4 +1,4 @@
-"""Тесты шага «Проверить накладную»: арифметика и ПДВ."""
+"""Тести кроку «Перевірити накладну»: арифметика й ПДВ."""
 
 import json
 from datetime import date
@@ -14,7 +14,7 @@ GENERATED = Path(__file__).resolve().parents[2] / "data" / "ua" / "generated"
 
 
 def make_invoice(**changes) -> ExtractedInvoice:
-    """Правильная накладная: 8 × 1100 + 2 × 980 = 10 760, ПДВ 2 152, всього 12 912."""
+    """Правильна накладна: 8 × 1100 + 2 × 980 = 10 760, ПДВ 2 152, всього 12 912."""
     data = {
         "number": "ЗО-00001",
         "invoice_date": date(2026, 1, 5),
@@ -119,7 +119,7 @@ def test_messages_are_filled():
         assert len(issue.message) > 10
 
 
-# --- На настоящих сгенерированных накладных ---
+# --- На справжніх згенерованих накладних ---
 
 
 def _discrepancy(scenario_id):
@@ -128,13 +128,13 @@ def _discrepancy(scenario_id):
 
 
 def test_finds_planted_arithmetic_error():
-    d = _discrepancy("D06")  # ЦП: сумма строки на 100 грн больше
+    d = _discrepancy("D06")  # ЦП: сума рядка на 100 грн більша
     inv = extract_pdf((GENERATED / d["invoice_file"]).read_bytes())
     issues = check_invoice(inv, vat_payer=True, vat_rate=RATE)
     assert any(i.code == "line_amount" and i.line_no == d["line"] for i in issues)
 
 
 def test_finds_planted_vat_from_non_payer():
-    d = _discrepancy("D03")  # ФОП «Пак-Майстер» выставил ПДВ
+    d = _discrepancy("D03")  # ФОП «Пак-Майстер» виставив ПДВ
     inv = extract_pdf((GENERATED / d["invoice_file"]).read_bytes())
     assert "vat_non_payer" in codes(check_invoice(inv, vat_payer=False, vat_rate=RATE))

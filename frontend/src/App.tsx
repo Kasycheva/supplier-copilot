@@ -1,41 +1,34 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth, type Health } from './api/health'
-import './App.css'
+import { useApi, type AppConfig } from './api'
+import { DocumentProvider } from './components/DocumentPanel'
+import { Layout } from './components/Layout'
+import { I18nProvider } from './i18n'
+import { Agent } from './pages/Agent'
+import { Analytics } from './pages/Analytics'
+import { Contracts } from './pages/Contracts'
+import { Invoices } from './pages/Invoices'
+import { Overview } from './pages/Overview'
+import { useRoute } from './router'
 
-type State =
-  | { kind: 'loading' }
-  | { kind: 'ok'; health: Health }
-  | { kind: 'error'; message: string }
-
-function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' })
-
-  useEffect(() => {
-    fetchHealth()
-      .then((health) => setState({ kind: 'ok', health }))
-      .catch((error: unknown) =>
-        setState({ kind: 'error', message: error instanceof Error ? error.message : String(error) }),
-      )
-  }, [])
-
+function Screens() {
+  const route = useRoute()
+  const config = useApi<AppConfig>('/api/config')
   return (
-    <main className="page">
-      <h1>Supplier Intelligence Copilot</h1>
-      <p className="subtitle">Этап 0: проверка связи фронтенда и бэкенда</p>
-
-      {state.kind === 'loading' && <p role="status">Проверяю сервер…</p>}
-      {state.kind === 'ok' && (
-        <p role="status" className="ok">
-          ✅ Сервер работает: {state.health.app} ({state.health.environment})
-        </p>
-      )}
-      {state.kind === 'error' && (
-        <p role="alert" className="error">
-          ❌ Сервер не отвечает: {state.message}
-        </p>
-      )}
-    </main>
+    <Layout page={route.page} config={config.data}>
+      {route.page === 'overview' && <Overview />}
+      {route.page === 'contracts' && <Contracts params={route.params} />}
+      {route.page === 'invoices' && <Invoices id={route.id} config={config.data} params={route.params} />}
+      {route.page === 'analytics' && <Analytics params={route.params} />}
+      {route.page === 'agent' && <Agent params={route.params} />}
+    </Layout>
   )
 }
 
-export default App
+export default function App() {
+  return (
+    <I18nProvider>
+      <DocumentProvider>
+        <Screens />
+      </DocumentProvider>
+    </I18nProvider>
+  )
+}

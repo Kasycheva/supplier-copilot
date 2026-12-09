@@ -1,4 +1,4 @@
-"""PDF-документы: видаткова накладна, договір поставки, акт про розбіжності, повідомлення про зміну цін."""
+"""PDF-документи: видаткова накладна, договір поставки, акт про розбіжності, повідомлення про зміну цін."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ MONTHS = [
     "листопада",
     "грудня",
 ]
-# Фирменный цвет каждого поставщика (для шапки документов)
+# Фірмовий колір кожного постачальника (для шапки документів)
 ACCENTS = {
     "ZO": (156, 110, 38),
     "VF": (38, 110, 156),
@@ -45,13 +45,13 @@ def long_date(d: date) -> str:
 
 
 class DocPDF(FPDF):
-    """Общая основа: шрифт с кириллицей, номер страницы внизу, фиксированная дата файла."""
+    """Спільна основа: шрифт із кирилицею, номер сторінки внизу, фіксована дата файлу."""
 
     def __init__(self, doc_date: date):
         super().__init__(format="A4")
         self.add_font("noto", style="", fname=FONTS / "NotoSans-Regular.ttf")
         self.add_font("noto", style="b", fname=FONTS / "NotoSans-Bold.ttf")
-        # Одинаковая дата внутри файла → одинаковый файл при повторной генерации
+        # Однакова дата всередині файлу → однаковий файл під час повторної генерації
         self.set_creation_date(datetime(doc_date.year, doc_date.month, doc_date.day, tzinfo=UTC))
         self.set_auto_page_break(auto=True, margin=18)
         self.set_margins(15, 15, 15)
@@ -71,7 +71,7 @@ class DocPDF(FPDF):
         self.cell(0, 8, f"  {left}", fill=True, new_x="LMARGIN", new_y="TOP")
         self.cell(0, 8, f"{right}  ", align="R", new_x="LMARGIN", new_y="NEXT")
         self.set_text_color(0, 0, 0)
-        self.set_fill_color(255, 255, 255)  # иначе цвет шапки «протекает» в таблицы
+        self.set_fill_color(255, 255, 255)  # інакше колір шапки «протікає» в таблиці
         self.ln(3)
 
     def text_line(self, text: str, size: float = 9, bold: bool = False, align: str = "L", h: float = 5) -> None:
@@ -86,7 +86,7 @@ class DocPDF(FPDF):
         self.ln(1)
 
     def signatures(self, left: str, right: str) -> None:
-        """Две колонки подписей. Если места мало — обе целиком на новую страницу."""
+        """Дві колонки підписів. Якщо місця мало — обидві цілком на нову сторінку."""
         lines = max(left.count("\n"), right.count("\n")) + 1
         needed = 10 + lines * 5 + 4
         if self.get_y() + needed > self.h - self.b_margin:
@@ -127,7 +127,7 @@ def render_invoice(
     location_address: str,
     path: Path,
 ) -> None:
-    # Повторно присланная накладная — тот же документ, но другой файл (выгружен позже)
+    # Повторно надіслана накладна — той самий документ, але інший файл (вивантажений пізніше)
     created = inv.date + timedelta(days=7) if inv.duplicate_of else inv.date
     pdf = DocPDF(created)
     pdf.accent_bar(ACCENTS.get(s.code, (80, 80, 80)), s.name, "")
@@ -221,7 +221,7 @@ def render_contract(contract: Contract, company: Company, path: Path) -> None:
             pdf.text_line(f"{clause.number}. {clause.text}", size=9.5)
 
     pdf.ln(3)
-    if pdf.get_y() + 60 > pdf.h - pdf.b_margin:  # заголовок не отрываем от подписей
+    if pdf.get_y() + 60 > pdf.h - pdf.b_margin:  # заголовок не відриваємо від підписів
         pdf.add_page()
     pdf.text_line("РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН", size=10, bold=True)
     pdf.signatures(

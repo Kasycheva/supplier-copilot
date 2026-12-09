@@ -1,4 +1,4 @@
-"""Чтение справочников набора данных (data/<набор>/*.yaml) и проверка связей между ними."""
+"""Читання довідників набору даних (data/<набір>/*.yaml) і перевірка зв'язків між ними."""
 
 from pathlib import Path
 
@@ -24,7 +24,7 @@ def load_dataset(folder: Path) -> Dataset:
 
 
 def _check_references(ds: Dataset) -> None:
-    """Все коды, на которые ссылаются файлы, должны существовать. Ошибку лучше увидеть сразу."""
+    """Усі коди, на які посилаються файли, мають існувати. Помилку краще побачити одразу."""
     groups = {g.code for c in ds.catalog.categories for g in c.groups}
     products = {p.code for p in ds.catalog.products}
     suppliers = {s.code for s in ds.suppliers}
@@ -33,22 +33,22 @@ def _check_references(ds: Dataset) -> None:
 
     for p in ds.catalog.products:
         if p.group not in groups:
-            errors.append(f"товар {p.code}: нет группы {p.group}")
+            errors.append(f"товар {p.code}: немає групи {p.group}")
     for s in ds.suppliers:
         for item in s.spec:
             if item.product not in products:
-                errors.append(f"поставщик {s.code}: нет товара {item.product}")
+                errors.append(f"постачальник {s.code}: немає товару {item.product}")
         for n in s.price_notices:
             if n.product not in products:
-                errors.append(f"поставщик {s.code}: уведомление о цене на неизвестный товар {n.product}")
+                errors.append(f"постачальник {s.code}: повідомлення про ціну на невідомий товар {n.product}")
     for sc in ds.scenarios:
         if sc.supplier not in suppliers:
-            errors.append(f"сценарий {sc.id}: нет поставщика {sc.supplier}")
+            errors.append(f"сценарій {sc.id}: немає постачальника {sc.supplier}")
         for loc in sc.locations:
             if loc not in locations:
-                errors.append(f"сценарий {sc.id}: нет объекта {loc}")
+                errors.append(f"сценарій {sc.id}: немає об'єкта {loc}")
         for code in (sc.product, sc.actual_product):
             if code and code not in products:
-                errors.append(f"сценарий {sc.id}: нет товара {code}")
+                errors.append(f"сценарій {sc.id}: немає товару {code}")
     if errors:
-        raise ValueError("Ошибки в справочниках:\n" + "\n".join(errors))
+        raise ValueError("Помилки в довідниках:\n" + "\n".join(errors))

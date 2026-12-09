@@ -1,4 +1,4 @@
-"""Сверка с договором и аналитика: эталон расхождений, условия договоров, API, источники."""
+"""Звірка з договором та аналітика: еталон розбіжностей, умови договорів, API, джерела."""
 
 import json
 from decimal import Decimal
@@ -18,9 +18,9 @@ from supplier_copilot.datagen.loader import load_dataset
 from supplier_copilot.db.admin import DATA_ROOT
 
 settings = Settings()
-needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="нет строк подключения к базе в backend/.env")
+needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")
 GENERATED = DATA_ROOT / "ua" / "generated"
-# Итог «под вопросом» — из эталона генератора, а не числом в коде: тест не ломается при перегенерации данных
+# Підсумок «під питанням» — з еталона генератора, а не числом у коді: тест не ламається під час перегенерації даних
 EXPECTED_TOTAL = Decimal(
     json.loads((GENERATED / "expected" / "summary.json").read_text(encoding="utf-8"))["overpayment_total"]
 )
@@ -46,7 +46,7 @@ def test_terms_are_extracted_from_clauses(path: Path):
 
 @needs_db
 def test_reconciliation_matches_reference_exactly():
-    """Все заложенные расхождения найдены, каждая сумма переплаты совпадает до копейки, лишних нет."""
+    """Усі закладені розбіжності знайдено, кожна сума переплати збігається до копійки, зайвих немає."""
     with psycopg.connect(settings.database_url_app.get_secret_value(), autocommit=True) as conn:
         findings = reconcile(conn, vat_rate(settings.dataset))
         invoice_numbers = dict(conn.execute("SELECT id, number FROM core.invoices").fetchall())
@@ -63,13 +63,13 @@ def test_overview_api():
     assert o["invoices"] == 466
     assert Decimal(str(o["under_question"])) == EXPECTED_TOTAL
     changes = [Decimal(str(p["change_pct"])) for p in o["price_changes"]]
-    assert changes == sorted(changes, reverse=True) and changes[0] > 0  # сначала то, что подорожало сильнее всего
+    assert changes == sorted(changes, reverse=True) and changes[0] > 0  # спершу те, що подорожчало найбільше
     assert {c["supplier_code"] for c in o["contract_changes"]} == {"ZO", "VF", "CP", "PS", "PM", "CZ"}
 
 
 @needs_db
 def test_price_history_shows_double_vat_spike():
-    """Двойной ПДВ у масла в феврале виден на графике цены."""
+    """Подвійний ПДВ у масла в лютому видно на графіку ціни."""
     months = {
         m["month"][:7]: Decimal(str(m["avg_price"]))
         for m in client.get("/api/analytics/prices/BUTTER").json()["months"]
@@ -112,9 +112,9 @@ def test_agent_sees_findings():
 
 @needs_db
 def test_supplier_comparison_counts_vat():
-    """Пакеты: у ФОП цифра выше (1,55 против 1,35), но он без ПДВ — реально дешевле (1,55 против 1,62)."""
+    """Пакети: у ФОП цифра вища (1,55 проти 1,35), але він без ПДВ — реально дешевше (1,55 проти 1,62)."""
     rows = [r for r in client.get("/api/analytics/suppliers/compare").json() if r["product_code"] == "BAG-BREAD"]
     by_supplier = {r["supplier_code"]: r for r in rows}
     assert Decimal(str(by_supplier["PM"]["avg_price"])) > Decimal(str(by_supplier["PS"]["avg_price"]))
     assert Decimal(str(by_supplier["PM"]["avg_price_with_vat"])) < Decimal(str(by_supplier["PS"]["avg_price_with_vat"]))
-    assert rows[0]["supplier_code"] == "PM"  # сортировка — по тому, что реально платим
+    assert rows[0]["supplier_code"] == "PM"  # сортування — за тим, що реально платимо

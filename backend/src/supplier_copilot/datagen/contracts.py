@@ -1,8 +1,8 @@
-"""Текст договора поставки из условий (terms) и эталон изменений между редакциями.
+"""Текст договору поставки з умов (terms) і еталон змін між редакціями.
 
-Договор = разделы → пункты. У каждого пункта есть ключ (например "payment.days"),
-по ключу сравниваются редакции. Номер пункта («3.1») вычисляется по порядку разделов,
-поэтому добавление раздела сдвигает номера следующих — как в настоящих договорах.
+Договір = розділи → пункти. Кожен пункт має ключ (наприклад "payment.days"),
+за ключем порівнюються редакції. Номер пункту («3.1») обчислюється за порядком розділів,
+тому додавання розділу зсуває номери наступних — як у справжніх договорах.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ _SINGULAR = {"календарних": "календарного", "робочи
 
 
 def _days(n: int, kind: str = "календарних") -> str:
-    """«протягом 14 календарних днів», но «протягом 1 календарного дня» (и 21, 31)."""
+    """«протягом 14 календарних днів», але «протягом 1 календарного дня» (і 21, 31)."""
     if n % 10 == 1 and n % 100 != 11:
         return f"{n} {_SINGULAR[kind]} дня"
     return f"{n} {kind} днів"
@@ -240,7 +240,7 @@ def build_contract(ds: Dataset, supplier: Supplier, version: int) -> Contract:
     return Contract(supplier, version, t, sections, spec)
 
 
-# ---------- сравнение редакций (эталон) ----------
+# ---------- порівняння редакцій (еталон) ----------
 
 _TOPICS = {
     "price.vat": "ПДВ у цінах",
@@ -257,7 +257,7 @@ _TOPICS = {
 
 
 def _assess(key: str, t1: Terms, t2: Terms, added: bool, removed: bool) -> str:
-    """Оценка изменения с точки зрения покупателя: good / bad / neutral."""
+    """Оцінка зміни з погляду покупця: good / bad / neutral."""
     if key == "price.vat":
         return "bad" if t1.prices_include_vat and not t2.prices_include_vat else "neutral"
     if key == "price.change":
@@ -305,7 +305,7 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
             )
         )
 
-    # Разделы, у которых сменился только номер
+    # Розділи, у яких змінився лише номер
     titles1 = {s.key: s for s in c1.sections}
     for s2 in c2.sections:
         s1 = titles1.get(s2.key)
@@ -323,7 +323,7 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
                 )
             )
 
-    # Специфікація: сравниваем цены, приведённые к цене с ПДВ
+    # Специфікація: порівнюємо ціни, приведені до ціни з ПДВ
     rate = ds.company.vat_rate
 
     def with_vat(price: Decimal, t: Terms) -> Decimal:

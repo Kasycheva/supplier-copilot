@@ -1,4 +1,4 @@
-"""Чтение и запись в базу для загрузки накладных. Работает под ролью приложения (sc_app)."""
+"""Читання й запис у базу для завантаження накладних. Працює під роллю застосунку (sc_app)."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def load_catalog(conn: psycopg.Connection) -> Catalog:
 def store_document(
     conn: psycopg.Connection, content: bytes, file_name: str, mime_type: str, kind: str
 ) -> tuple[int, bool]:
-    """Сохраняет файл. Возвращает (id, был_ли_уже). Тот же файл (по sha256) второй раз не сохраняется."""
+    """Зберігає файл. Повертає (id, чи_вже_був). Той самий файл (за sha256) вдруге не зберігається."""
     digest = hashlib.sha256(content).hexdigest()
     row = conn.execute("SELECT id FROM core.documents WHERE sha256 = %s", (digest,)).fetchone()
     if row:
@@ -57,7 +57,7 @@ def load_document(conn: psycopg.Connection, document_id: int) -> tuple[bytes, st
 
 
 def find_same_number(conn: psycopg.Connection, supplier_id: int, number: str) -> list[dict]:
-    """Уже подтверждённые накладные этого поставщика с тем же номером (возможный дубль)."""
+    """Уже підтверджені накладні цього постачальника з тим самим номером (можливий дубль)."""
     rows = conn.execute(
         "SELECT id, invoice_date, total FROM core.invoices"
         " WHERE supplier_id = %s AND number = %s AND status = 'confirmed'",
@@ -67,7 +67,7 @@ def find_same_number(conn: psycopg.Connection, supplier_id: int, number: str) ->
 
 
 def contract_for(conn: psycopg.Connection, supplier_id: int, on: datetime | object) -> int | None:
-    """Редакция договора, действующая на дату накладной (договоры загружаются на этапе 4)."""
+    """Редакція договору, чинна на дату накладної (договори завантажуються на етапі 4)."""
     row = conn.execute(
         "SELECT id FROM core.contracts WHERE supplier_id = %s AND effective_from <= %s"
         " AND (effective_to IS NULL OR effective_to >= %s) ORDER BY effective_from DESC LIMIT 1",
@@ -86,7 +86,7 @@ def save_invoice(
     document_id: int | None,
     status: str,
 ) -> int:
-    """Записывает накладную и строки одной транзакцией."""
+    """Записує накладну й рядки однією транзакцією."""
     supplier_id = catalog.suppliers[supplier_code]["id"]
     by_line = {m.line_no: m for m in matches}
     with conn.transaction():

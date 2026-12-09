@@ -1,15 +1,15 @@
--- 005: договоры (этап 4): поиск по смыслу и результаты сравнения редакций.
+-- 005: договори (етап 4): пошук за змістом і результати порівняння редакцій.
 
--- Отпечаток смысла пункта (эмбеддинг). 768 чисел — рекомендованный размер gemini-embedding-2.
--- embedding_model — какой моделью посчитан: при смене модели отпечатки пересчитываются (пространства несовместимы).
+-- Відбиток змісту пункту (ембединг). 768 чисел — рекомендований розмір gemini-embedding-2.
+-- embedding_model — якою моделлю пораховано: у разі зміни моделі відбитки перераховуються (простори несумісні).
 ALTER TABLE core.contract_clauses ADD COLUMN embedding vector(768);
 ALTER TABLE core.contract_clauses ADD COLUMN embedding_model text;
 CREATE INDEX contract_clauses_embedding_idx ON core.contract_clauses USING hnsw (embedding vector_cosine_ops);
 
--- Как в спецификации указана цена: с ПДВ или без
-ALTER TABLE core.contracts ADD COLUMN redaction_date date;   -- дата редакции (NULL у первой)
+-- Як у специфікації вказано ціну: з ПДВ чи без
+ALTER TABLE core.contracts ADD COLUMN redaction_date date;   -- дата редакції (NULL у першої)
 
--- Готовый результат сравнения двух редакций (для демо — мгновенный ответ без вызова модели)
+-- Готовий результат порівняння двох редакцій (у публічній версії — миттєва відповідь без виклику моделі)
 CREATE TABLE core.contract_comparisons (
     id              integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     old_contract_id integer NOT NULL REFERENCES core.contracts (id) ON DELETE CASCADE,
@@ -19,7 +19,7 @@ CREATE TABLE core.contract_comparisons (
     UNIQUE (old_contract_id, new_contract_id)
 );
 
--- Витрина для агента: пункты договоров (без отпечатков — поиск по смыслу агент вызывает отдельным инструментом)
+-- Вітрина для агента: пункти договорів (без відбитків — пошук за змістом агент викликає окремим інструментом)
 CREATE VIEW agent.contract_clauses AS
 SELECT s.code AS supplier_code, s.name AS supplier_name, c.number AS contract_number, c.version,
        c.effective_from, c.effective_to, cl.clause_no, cl.section, cl.body

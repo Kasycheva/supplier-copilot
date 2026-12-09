@@ -1,4 +1,4 @@
-"""Договоры: загрузка готового набора, поиск, сравнение редакций.
+"""Договори: завантаження готового набору, пошук, порівняння редакцій.
 
 uv run python -X utf8 -m supplier_copilot.contracts load ua
 uv run python -X utf8 -m supplier_copilot.contracts search "скільки днів на оплату" --supplier ZO
@@ -32,17 +32,17 @@ def load(dataset: str) -> None:
         for path in sorted((out / "contracts").glob("*.pdf")):
             content = path.read_bytes()
             docs.append((extract_contract(content), content, path))
-        # Редакции по порядку вступления в силу: предыдущая получает дату окончания
+        # Редакції за порядком набрання чинності: попередня отримує дату закінчення
         for doc, content, path in sorted(docs, key=lambda d: (d[0].supplier_name, d[0].effective_from)):
             doc_id, _ = inv_repo.store_document(conn, content, f"contracts/{path.name}", "application/pdf", "contract")
             _contract_id, version = save_contract(conn, doc, catalog, doc_id, settings)
-            print(f"  {path.name}: договор {doc.number}, редакция {version}, пунктов {len(doc.clauses)}")
+            print(f"  {path.name}: договір {doc.number}, редакція {version}, пунктів {len(doc.clauses)}")
         for path in sorted((out / "letters").glob("*.pdf")):
             content = path.read_bytes()
             doc_id, _ = inv_repo.store_document(conn, content, f"letters/{path.name}", "application/pdf", "letter")
             if save_price_notice(conn, extract_price_notice(content), catalog, doc_id):
-                print(f"  {path.name}: письмо об изменении цены")
-        # Накладные, загруженные до договоров, связываем с действующей на их дату редакцией
+                print(f"  {path.name}: лист про зміну ціни")
+        # Накладні, завантажені до договорів, пов'язуємо з чинною на їхню дату редакцією
         linked = conn.execute(
             "UPDATE core.invoices i SET contract_id = c.id FROM core.contracts c"
             " WHERE i.contract_id IS NULL AND c.supplier_id = i.supplier_id AND c.effective_from <= i.invoice_date"
@@ -52,9 +52,9 @@ def load(dataset: str) -> None:
             "SELECT (SELECT count(*) FROM core.contracts), (SELECT count(*) FROM core.contract_clauses),"
             " (SELECT count(*) FROM core.contract_prices), (SELECT count(*) FROM core.price_notices)"
         ).fetchone()
-    print(f"накладных привязано к договорам: {linked}")
-    print(f"в базе: договоров {counts[0]}, пунктов {counts[1]}, цен {counts[2]}, писем {counts[3]}")
-    print(f"время: {time.perf_counter() - started:.0f} с")
+    print(f"накладних прив'язано до договорів: {linked}")
+    print(f"у базі: договорів {counts[0]}, пунктів {counts[1]}, цін {counts[2]}, листів {counts[3]}")
+    print(f"час: {time.perf_counter() - started:.0f} с")
 
 
 def search(question: str, supplier: str | None, on: str | None) -> None:
@@ -70,17 +70,17 @@ def search(question: str, supplier: str | None, on: str | None) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Договоры")
+    parser = argparse.ArgumentParser(description="Договори")
     sub = parser.add_subparsers(dest="command", required=True)
     p_load = sub.add_parser("load")
     p_load.add_argument("dataset", nargs="?", default="ua")
     p_search = sub.add_parser("search")
     p_search.add_argument("question")
     p_search.add_argument("--supplier")
-    p_search.add_argument("--on", help="дата YYYY-MM-DD: какая редакция нужна")
+    p_search.add_argument("--on", help="дата YYYY-MM-DD: яка редакція потрібна")
     p_cmp = sub.add_parser("compare")
     p_cmp.add_argument("supplier")
-    p_cmp.add_argument("--refresh", action="store_true", help="сравнить заново, не брать сохранённый результат")
+    p_cmp.add_argument("--refresh", action="store_true", help="порівняти заново, не брати збережений результат")
     p_eval = sub.add_parser("eval")
     p_eval.add_argument("dataset", nargs="?", default="ua")
     args = parser.parse_args()

@@ -1,4 +1,4 @@
-"""«Фото» накладной: страница PDF → картинка, как будто её сфотографировали телефоном на столе."""
+"""«Фото» накладної: сторінка PDF → картинка, ніби її сфотографували телефоном на столі."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ def photo_from_pdf(pdf_path: Path, out_path: Path, rng: random.Random) -> None:
     with pdfplumber.open(pdf_path) as doc:
         page = doc.pages[0].to_image(resolution=130).original.convert("RGB")
 
-    # Бумага немного темнее и теплее белого
+    # Папір трохи темніший і тепліший за білий
     paper = Image.new("RGB", page.size, (244, 240, 230))
     page = ImageChops.multiply(page, paper)
 
-    # Стол вокруг листа и небольшой наклон
+    # Стіл навколо аркуша й невеликий нахил
     margin = 60
     desk_color = (rng.randint(95, 125), rng.randint(80, 100), rng.randint(60, 80))
     desk = Image.new("RGB", (page.width + 2 * margin, page.height + 2 * margin), desk_color)
@@ -25,14 +25,14 @@ def photo_from_pdf(pdf_path: Path, out_path: Path, rng: random.Random) -> None:
     angle = rng.uniform(-4.0, 4.0)
     photo = desk.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True, fillcolor=desk_color)
 
-    # Неравномерный свет: тень от руки/телефона с одной стороны
+    # Нерівномірне світло: тінь від руки/телефона з одного боку
     gradient = Image.linear_gradient("L").resize(photo.size)
     if rng.random() < 0.5:
         gradient = gradient.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
     shade = gradient.point(lambda v: 150 + v * 105 // 255)
     photo = ImageChops.multiply(photo, Image.merge("RGB", (shade, shade, shade)))
 
-    # Шум сенсора (воспроизводимый: из нашего генератора случайных чисел)
+    # Шум сенсора (відтворюваний: з нашого генератора випадкових чисел)
     small = (photo.width // 2, photo.height // 2)
     noise = Image.frombytes("L", small, rng.randbytes(small[0] * small[1])).resize(photo.size)
     noise = noise.point(lambda v: 128 + (v - 128) // 6)

@@ -1,20 +1,20 @@
--- 006: сверка накладных с договором (этап 6).
+-- 006: звірка накладних із договором (етап 6).
 
--- Условия договора в виде чисел (извлекаются из пунктов): срок оплаты, доставка, скидка, минимальный заказ
+-- Умови договору у вигляді чисел (витягуються з пунктів): строк оплати, доставка, знижка, мінімальне замовлення
 ALTER TABLE core.contracts ADD COLUMN terms jsonb;
 
--- Найденные расхождения. Пересчитываются целиком командой reconcile (кодом, без модели).
+-- Знайдені розбіжності. Перераховуються повністю командою reconcile (кодом, без моделі).
 CREATE TABLE core.findings (
     id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kind         text NOT NULL,          -- price_above_contract, double_vat, duplicate, short_delivery…
     invoice_id   integer NOT NULL REFERENCES core.invoices (id) ON DELETE CASCADE,
-    line_no      smallint,               -- строка накладной; NULL — вся накладная
+    line_no      smallint,               -- рядок накладної; NULL — уся накладна
     act_id       integer REFERENCES core.acts (id),
     contract_id  integer REFERENCES core.contracts (id),
-    clause_no    text,                   -- пункт договора, на который опирается вывод
-    expected     text NOT NULL,          -- как должно быть по договору / акту
-    actual       text NOT NULL,          -- как в накладной
-    overpayment  numeric(14, 2) NOT NULL, -- переплата с ПДВ
+    clause_no    text,                   -- пункт договору, на який спирається висновок
+    expected     text NOT NULL,          -- як має бути за договором / актом
+    actual       text NOT NULL,          -- як у накладній
+    overpayment  numeric(14, 2) NOT NULL, -- переплата з ПДВ
     created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX findings_invoice_idx ON core.findings (invoice_id);

@@ -1,7 +1,7 @@
-"""Форма данных накладной на каждом шаге графа.
+"""Форма даних накладної на кожному кроці графа.
 
-Одна и та же модель описывает результат и кода (pdfplumber), и модели (Gemini):
-модель обязана вернуть JSON ровно этой формы (structured output).
+Та сама модель описує результат і коду (pdfplumber), і моделі (Gemini):
+модель зобов'язана повернути JSON саме цієї форми (structured output).
 """
 
 from __future__ import annotations
@@ -42,17 +42,17 @@ class ExtractedInvoice(BaseModel):
 
 
 class LineMatch(BaseModel):
-    """Какому товару справочника соответствует строка."""
+    """Якому товару довідника відповідає рядок."""
 
     line_no: int
     product_code: str | None
     method: Literal["exact", "fuzzy", "llm", "human"] | None
-    score: float | None = None  # похожесть для fuzzy, 0..1
-    candidates: list[str] = Field(default_factory=list)  # коды-кандидаты, если не уверены
+    score: float | None = None  # схожість для fuzzy, 0..1
+    candidates: list[str] = Field(default_factory=list)  # коди-кандидати, якщо не впевнені
 
 
 class Issue(BaseModel):
-    """Найденная проблема. line_no = None — проблема всей накладной."""
+    """Знайдена проблема. line_no = None — проблема всієї накладної."""
 
     code: str
     message: str
@@ -61,8 +61,8 @@ class Issue(BaseModel):
 
 
 class ReviewDecision(BaseModel):
-    """Ответ человека на паузе."""
+    """Відповідь людини на паузі."""
 
     action: Literal["confirm", "reject"]
-    products: dict[int, str] = Field(default_factory=dict)  # исправления: номер строки → код товара
+    products: dict[int, str] = Field(default_factory=dict)  # виправлення: номер рядка → код товару
     comment: str | None = None

@@ -1,7 +1,7 @@
-"""Распознавание договора поставки из PDF (pdfplumber): реквизиты, пункты, спецификация цен.
+"""Розпізнавання договору поставки з PDF (pdfplumber): реквізити, пункти, специфікація цін.
 
-Договор разбирается ПО ПУНКТАМ («3.1. Покупець оплачує…»), а не как сплошной текст:
-так можно сравнивать редакции пункт с пунктом и ссылаться на конкретный пункт в ответе.
+Договір розбирається ЗА ПУНКТАМИ («3.1. Покупець оплачує…»), а не як суцільний текст:
+так можна порівнювати редакції пункт із пунктом і посилатися на конкретний пункт у відповіді.
 """
 
 from __future__ import annotations
@@ -33,9 +33,9 @@ class ContractDoc(BaseModel):
     number: str
     supplier_name: str
     signed_on: date
-    redaction_date: date | None  # дата редакции; None — первая редакция
+    redaction_date: date | None  # дата редакції; None — перша редакція
     effective_from: date
-    prices_include_vat: bool  # как указаны цены в спецификации
+    prices_include_vat: bool  # як вказано ціни в специфікації
     clauses: list[Clause]
     spec: list[SpecLine]
 
@@ -60,7 +60,7 @@ def extract_contract(content: bytes) -> ContractDoc:
     signed = re.search(r"м\. .+?\s(\d{1,2}) (\w+) (\d{4}) р\.", text)
     supplier = re.search(r"^(.+?) \(далі — Постачальник\)", text, flags=re.MULTILINE)
     if not (number and signed and supplier) or signed.group(2) not in MONTHS:
-        raise NotRecognized("это не договор поставки знакомого вида")
+        raise NotRecognized("це не договір поставки знайомого вигляду")
     signed_on = date(int(signed.group(3)), MONTHS[signed.group(2)], int(signed.group(1)))
     redaction = re.search(r"Редакція від (\d{2}\.\d{2}\.\d{4}), чинна з (\d{2}\.\d{2}\.\d{4})", text)
 
@@ -74,13 +74,13 @@ def extract_contract(content: bytes) -> ContractDoc:
         elif m := CLAUSE.match(ln.strip()):
             clauses.append(Clause(clause_no=m.group(1), section=section, body=m.group(2).strip()))
         elif clauses and section and ln.strip():
-            clauses[-1].body += " " + ln.strip()  # продолжение пункта на следующей строке
+            clauses[-1].body += " " + ln.strip()  # продовження пункту на наступному рядку
     if not clauses:
-        raise NotRecognized("не найдены пункты договора")
+        raise NotRecognized("не знайдено пунктів договору")
 
     spec_table = next((t for t in tables if t and t[0] and (t[0][0] or "").strip() == "№"), None)
     if not spec_table:
-        raise NotRecognized("не найдена спецификация")
+        raise NotRecognized("не знайдено специфікації")
     price_header = (spec_table[0][-1] or "").replace("\n", " ")
     spec = [
         SpecLine(
@@ -95,7 +95,7 @@ def extract_contract(content: bytes) -> ContractDoc:
         signed_on=signed_on,
         redaction_date=_date(redaction.group(1)) if redaction else None,
         effective_from=_date(redaction.group(2)) if redaction else signed_on,
-        prices_include_vat="без ПДВ" not in price_header and "з ПДВ" in price_header,  # «без ПДВ» содержит «з ПДВ»!
+        prices_include_vat="без ПДВ" not in price_header and "з ПДВ" in price_header,  # «без ПДВ» містить «з ПДВ»!
         clauses=clauses,
         spec=spec,
     )

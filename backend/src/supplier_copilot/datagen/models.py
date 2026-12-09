@@ -1,4 +1,4 @@
-"""Модели входных справочников (YAML) и сгенерированных документов."""
+"""Моделі вхідних довідників (YAML) і згенерованих документів."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-# ---------- Входные данные ----------
+# ---------- Вхідні дані ----------
 
 
 class Location(BaseModel):
@@ -85,7 +85,7 @@ class Terms(BaseModel):
 
 
 class Schedule(BaseModel):
-    weekdays: list[int]  # 0 = понедельник
+    weekdays: list[int]  # 0 = понеділок
     every_weeks: int = 1
     week_offset: int = 0
 
@@ -127,7 +127,7 @@ class Supplier(BaseModel):
     schedule: Schedule
     contract: ContractInfo
     terms_v1: Terms
-    terms_v2: dict  # только отличия от v1; полные условия даёт terms(version)
+    terms_v2: dict  # лише відмінності від v1; повні умови дає terms(version)
     spec: list[SpecItem]
     price_notices: list[PriceNotice] = Field(default_factory=list)
 
@@ -184,16 +184,16 @@ class Dataset(BaseModel):
         return next(loc for loc in self.company.locations if loc.code == code)
 
 
-# ---------- Сгенерированные документы ----------
+# ---------- Згенеровані документи ----------
 
 
 class InvoiceLine(BaseModel):
-    product: str | None  # код из справочника; None для строки доставки
-    name: str  # как написано в накладной
+    product: str | None  # код із довідника; None для рядка доставки
+    name: str  # як написано в накладній
     unit: str
     qty: Decimal
     price: Decimal  # без ПДВ
-    amount: Decimal  # как напечатано (может содержать заложенную ошибку)
+    amount: Decimal  # як надруковано (може містити закладену помилку)
     kind: Literal["goods", "discount", "delivery"] = "goods"
 
 
@@ -207,9 +207,9 @@ class Invoice(BaseModel):
     subtotal: Decimal  # без ПДВ
     vat: Decimal
     total: Decimal
-    vat_shown: bool  # печатается ли ПДВ в накладной
+    vat_shown: bool  # чи друкується ПДВ у накладній
     file: str = ""
-    duplicate_of: str | None = None  # для дублей: файл оригинала
+    duplicate_of: str | None = None  # для дублів: файл оригіналу
 
 
 class ActLine(BaseModel):
@@ -239,11 +239,11 @@ class Discrepancy(BaseModel):
     invoice_number: str
     invoice_file: str
     invoice_date: date
-    line: int | None  # номер строки в накладной (с 1), если относится к строке
+    line: int | None  # номер рядка в накладній (з 1), якщо стосується рядка
     act_number: str | None = None
-    expected: str  # как должно быть
-    actual: str  # как в документе
-    overpayment: Decimal  # переплата с ПДВ, грн
+    expected: str  # як має бути
+    actual: str  # як у документі
+    overpayment: Decimal  # переплата з ПДВ, грн
 
 
 class ContractChange(BaseModel):

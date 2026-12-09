@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // В разработке запросы /api уходят на сервер Python (FastAPI)
+    // Під час розробки запити /api ідуть на сервер Python (FastAPI)
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },

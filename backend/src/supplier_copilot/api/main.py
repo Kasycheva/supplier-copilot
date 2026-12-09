@@ -1,13 +1,13 @@
-"""Точка входа API.
+"""Точка входу API.
 
-Запуск локально (из папки backend):
+Запуск локально (з папки backend):
     uv run uvicorn supplier_copilot.api.main:app --reload
 """
 
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from supplier_copilot.api import agent, analytics, contracts, invoices
+from supplier_copilot.api import agent, analytics, contracts, invoices, meta
 from supplier_copilot.config import get_settings
 
 settings = get_settings()
@@ -17,6 +17,7 @@ app.include_router(invoices.router)
 app.include_router(contracts.router)
 app.include_router(agent.router)
 app.include_router(analytics.router)
+app.include_router(meta.router)
 
 
 class HealthResponse(BaseModel):
@@ -27,5 +28,5 @@ class HealthResponse(BaseModel):
 
 @app.get("/api/health")
 def health() -> HealthResponse:
-    """Проверка, что сервер работает."""
+    """Перевірка, що сервер працює."""
     return HealthResponse(status="ok", app=settings.app_name, environment=settings.environment)

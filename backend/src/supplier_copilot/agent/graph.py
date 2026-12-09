@@ -1,16 +1,16 @@
-"""Граф агента (LangGraph): вопрос → план → данные и/или договоры → ответ со ссылками → проверка ссылок.
+"""Граф агента (LangGraph): запитання → план → дані та/або договори → відповідь із посиланнями → перевірка посилань.
 
     START → plan ─┬─(data/both)──► run_sql ─┬─(contracts/both)─► search ─► answer → verify → END
                   │                          └────────────────────────────► answer
                   ├─(contracts)────────────────────────────────► search ─► answer
                   └─(out_of_scope)────────────────────────────────────────► answer
 
-- plan    (модель): язык вопроса, куда смотреть, SQL к витринам agent.*, что искать в договорах;
-- run_sql (код): проверка SQL (sql_guard) → выполнение под ролью «только чтение»; при ошибке модель
-          один раз исправляет запрос, увидев текст ошибки;
-- search  (код): поиск по смыслу в пунктах договоров (RAG);
-- answer  (модель): ответ на языке вопроса, только по найденному, со ссылками;
-- verify  (код): ссылки только на найденное; числа ответа сверяются с данными → флаг grounded.
+- plan    (модель): мова запитання, куди дивитися, SQL до вітрин agent.*, що шукати в договорах;
+- run_sql (код): перевірка SQL (sql_guard) → виконання під роллю «лише читання»; у разі помилки модель
+          один раз виправляє запит, побачивши текст помилки;
+- search  (код): пошук за змістом у пунктах договорів (RAG);
+- answer  (модель): відповідь мовою запитання, лише за знайденим, із посиланнями;
+- verify  (код): посилання лише на знайдене; числа відповіді звіряються з даними → прапорець grounded.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ class AgentState(TypedDict, total=False):
     answer: dict
     grounded: bool
     unverified_numbers: list[str]
-    attempts: int  # сколько раз писали ответ (не больше 2)
+    attempts: int  # скільки разів писали відповідь (не більше 2)
 
 
 OUT_OF_SCOPE = {
@@ -127,7 +127,7 @@ def _answer_prompt(language: str) -> str:
 
 def _json_default(o: object) -> object:
     if isinstance(o, Decimal):
-        # avg() в SQL даёт 1104.1666666666666667: округляем в коде, не надеясь, что модель не забудет ROUND
+        # avg() у SQL дає 1104.1666666666666667: округлюємо в коді, не сподіваючись, що модель не забуде ROUND
         if o.as_tuple().exponent < -2:
             o = o.quantize(Decimal("0.01") if abs(o) >= 1 else Decimal("0.0001"), rounding=ROUND_HALF_UP)
         return str(o)
@@ -143,8 +143,8 @@ def _rows(cur_rows: list[tuple], columns: list[str]) -> list[dict]:
 def build_agent_graph(
     agent_conn: psycopg.Connection, app_conn: psycopg.Connection, ctx: AgentContext, settings: Settings
 ):
-    """agent_conn — роль sc_agent (только чтение витрин): ей выполняется SQL модели.
-    app_conn — роль приложения: ей выполняется наш собственный код поиска по договорам."""
+    """agent_conn — роль sc_agent (лише читання вітрин): нею виконується SQL моделі.
+    app_conn — роль застосунку: нею виконується наш власний код пошуку в договорах."""
 
     def plan(state: AgentState) -> dict:
         model = chat_model(settings).with_structured_output(Plan)
@@ -152,7 +152,7 @@ def build_agent_graph(
         return {"plan": p.model_dump(mode="json"), "sql": p.sql}
 
     def run_sql(state: AgentState) -> dict:
-        """Проверка и выполнение SQL. Одна попытка исправить: при ошибке или пустом результате."""
+        """Перевірка й виконання SQL. Одна спроба виправити: у разі помилки або порожнього результату."""
         sql, error, rows, columns = state.get("sql"), None, [], []
         for attempt in range(2):
             if not sql:
@@ -166,7 +166,7 @@ def build_agent_graph(
                 error = None
                 if rows or attempt == 1:
                     break
-                # Пусто — чаще всего неверный фильтр (код, дата, логическое значение). Перепроверить один раз.
+                # Порожньо — найчастіше хибний фільтр (код, дата, логічне значення). Перевірити ще раз один раз.
                 feedback = (
                     "Your SQL returned no rows. Check filter values (codes, dates, booleans) against the reference "
                     "data and return a corrected plan. If an empty result is really the answer, return the same SQL."
@@ -176,7 +176,7 @@ def build_agent_graph(
                 if attempt == 1:
                     break
                 feedback = f"Your previous SQL failed.\nError: {error}\nReturn a corrected plan."
-            # Одна попытка исправить: модель видит свой запрос и что с ним не так
+            # Одна спроба виправити: модель бачить свій запит і що з ним не так
             fix = (
                 chat_model(settings)
                 .with_structured_output(Plan)
@@ -231,7 +231,7 @@ def build_agent_graph(
             SystemMessage(_answer_prompt(p.language)),
             HumanMessage(f"Question: {state['question']}\n\n" + "\n\n".join(facts)),
         ]
-        if state.get("unverified_numbers"):  # повторная попытка: проверка нашла числа, которых нет в данных
+        if state.get("unverified_numbers"):  # повторна спроба: перевірка знайшла числа, яких немає в даних
             messages.append(
                 HumanMessage(
                     f"Your previous answer contained numbers that are not in the facts: {state['unverified_numbers']}. "
@@ -248,14 +248,14 @@ def build_agent_graph(
         clause_refs = {f"{h['contract_number']} ред.{h['version']} п.{h['clause_no']}" for h in hits}
         row_text = json.dumps(rows, ensure_ascii=False)
         kept = []
-        for s in a.sources:  # ссылаться можно только на то, что действительно найдено
+        for s in a.sources:  # посилатися можна лише на те, що справді знайдено
             if (s.kind == "clause" and s.ref in clause_refs) or (s.kind in ("invoice", "act") and s.ref in row_text):
                 kept.append(s)
             elif s.kind == "data" and rows:
                 kept.append(s)
         a.sources = kept
-        # Числа ответа должны быть в фактах: результатах запроса, пунктах договоров (вместе с их реквизитами:
-        # номер договора, редакция, пункт, даты) или в самом вопросе
+        # Числа відповіді мають бути у фактах: результатах запиту, пунктах договорів (разом з їхніми реквізитами:
+        # номер договору, редакція, пункт, дати) або в самому запитанні
         facts_text = " ".join([row_text, json.dumps(hits, ensure_ascii=False), state["question"]])
         facts_numbers = _numbers(facts_text)
         unverified = sorted(n for n in _numbers(a.text) - facts_numbers if len(n) > 1)
@@ -269,7 +269,7 @@ def build_agent_graph(
         return "search" if state["plan"]["route"] == "both" else "answer"
 
     def after_verify(state: AgentState) -> str:
-        # Одна попытка исправить ответ с непроверенными числами; дальше — честный флаг grounded=false
+        # Одна спроба виправити відповідь із неперевіреними числами; далі — чесний прапорець grounded=false
         return "answer" if state.get("unverified_numbers") and state.get("attempts", 0) < 2 else END
 
     builder = StateGraph(AgentState)

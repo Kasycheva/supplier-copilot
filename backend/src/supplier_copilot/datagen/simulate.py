@@ -1,8 +1,8 @@
-"""Симуляция полугода закупок: поставки → накладные → заложенные расхождения → эталон.
+"""Симуляція пів року закупівель: поставки → накладні → закладені розбіжності → еталон.
 
-Идея: сначала строим «правильную» накладную по договору, потом портим её по сценарию.
-Переплата = итог испорченной накладной − итог правильной. Так эталон считается тем же
-способом для любых видов ошибок.
+Ідея: спершу будуємо «правильну» накладну за договором, потім псуємо її за сценарієм.
+Переплата = підсумок зіпсованої накладної − підсумок правильної. Так еталон рахується тим самим
+способом для будь-яких видів помилок.
 """
 
 from __future__ import annotations
@@ -27,12 +27,12 @@ from supplier_copilot.datagen.money import fmt_money, fmt_qty, money, vat_of, wi
 
 @dataclass
 class Item:
-    """Позиция поставки до расчёта цен."""
+    """Позиція поставки до розрахунку цін."""
 
     product: str
     qty: Decimal
     name: str
-    price: Decimal | None = None  # задана явно только для товаров вне договора
+    price: Decimal | None = None  # задана явно лише для товарів поза договором
 
 
 @dataclass
@@ -49,24 +49,24 @@ class Simulator:
         self.rate = ds.company.vat_rate
         self.groups = {p.code: p.group for p in ds.catalog.products}
 
-    # ---------- цены и условия ----------
+    # ---------- ціни та умови ----------
 
     def version(self, supplier: Supplier, day: date) -> int:
         return 2 if day >= supplier.contract.effective_v2 else 1
 
     def contract_price(self, supplier: Supplier, product: str, day: date, version: int) -> Decimal:
-        """Цена из договора (как в спецификации), с учётом уведомлений об изменении цены."""
+        """Ціна з договору (як у специфікації), з урахуванням повідомлень про зміну ціни."""
         item = next(i for i in supplier.spec if i.product == product)
         price = item.price_v2 if version == 2 else item.price_v1
         for notice in supplier.price_notices:
             if notice.product == product and day >= notice.effective:
                 price = notice.new_price
         if price is None:
-            raise ValueError(f"{supplier.code}: товара {product} нет в договоре версии {version}")
+            raise ValueError(f"{supplier.code}: товару {product} немає в договорі версії {version}")
         return price
 
     def invoice_price(self, supplier: Supplier, product: str, day: date, version: int) -> Decimal:
-        """Цена без ПДВ, которая должна стоять в накладной."""
+        """Ціна без ПДВ, яка має стояти в накладній."""
         price = self.contract_price(supplier, product, day, version)
         if supplier.vat_payer and supplier.terms(version).prices_include_vat:
             return without_vat(price, self.rate)
@@ -80,7 +80,7 @@ class Simulator:
         items: list[Item],
         version: int | None = None,
     ) -> Invoice:
-        """Правильная накладная по договору: цены, скидка, доставка, ПДВ."""
+        """Правильна накладна за договором: ціни, знижка, доставка, ПДВ."""
         version = version or self.version(supplier, day)
         terms = supplier.terms(version)
         lines: list[InvoiceLine] = []
@@ -147,7 +147,7 @@ class Simulator:
         )
 
     def with_totals(self, inv: Invoice) -> Invoice:
-        """Итоги считаются по суммам строк, как их напечатал поставщик."""
+        """Підсумки рахуються за сумами рядків, як їх надрукував постачальник."""
         subtotal = sum((ln.amount for ln in inv.lines), Decimal(0))
         vat = vat_of(subtotal, self.rate) if inv.vat_shown else Decimal(0)
         return inv.model_copy(update={"subtotal": money(subtotal), "vat": vat, "total": money(subtotal + vat)})
@@ -174,7 +174,7 @@ class Simulator:
             if self.rng.random() < s.p:
                 lo, hi = s.qty
                 qty = self.rng.randint(lo, hi)
-                if hi >= 300:  # штучная упаковка: кратно 50
+                if hi >= 300:  # штучне пакування: кратно 50
                     qty = max(lo, round(qty / 50) * 50)
                 items.append(Item(s.product, Decimal(qty), self.written_name(s.product, s.name)))
         if not items:
@@ -183,7 +183,7 @@ class Simulator:
         return items
 
     def written_name(self, product: str, supplier_name: str) -> str:
-        """Обычно поставщик пишет по-своему; иногда — другим вариантом названия."""
+        """Зазвичай постачальник пише по-своєму; іноді — іншим варіантом назви."""
         if self.rng.random() < 0.15:
             options = [self.ds.product(product).name, *self.ds.product(product).synonyms]
             return self.rng.choice(options)
@@ -196,7 +196,7 @@ class Simulator:
             inv = self.build_invoice(supplier, inv.location, inv.date, items)
         return inv
 
-    # ---------- главный цикл ----------
+    # ---------- головний цикл ----------
 
     def run(self) -> Result:
         deliveries: list[tuple[Invoice, list[Item]]] = []
@@ -241,7 +241,7 @@ class Simulator:
 
 
 class Planter:
-    """Закладывает расхождения по сценариям и записывает эталон."""
+    """Закладає розбіжності за сценаріями й записує еталон."""
 
     def __init__(self, sim: Simulator, deliveries: list[tuple[Invoice, list[Item]]], result: Result):
         self.sim = sim
@@ -259,7 +259,7 @@ class Planter:
             ):
                 self.used.add(inv.number)
                 return inv, items
-        raise ValueError(f"{sc.id}: нет поставки {sc.supplier}/{location} в окне {sc.from_}..{sc.to}")
+        raise ValueError(f"{sc.id}: немає поставки {sc.supplier}/{location} у вікні {sc.from_}..{sc.to}")
 
     def replace(self, old: Invoice, new: Invoice) -> None:
         idx = next(i for i, inv in enumerate(self.result.invoices) if inv.file == old.file)
@@ -270,7 +270,7 @@ class Planter:
             original, items = self.pick(sc, location)
             getattr(self, f"_{sc.kind}")(sc, original, [Item(i.product, i.qty, i.name, i.price) for i in items])
 
-    # --- вспомогательные ---
+    # --- допоміжні ---
 
     def supplier(self, inv: Invoice) -> Supplier:
         return self.sim.ds.supplier(inv.supplier)
@@ -337,7 +337,7 @@ class Planter:
             )
         )
 
-    # --- виды расхождений ---
+    # --- види розбіжностей ---
 
     def _price_above_contract(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
         items = self.ensure_item(inv, items, sc.product)
@@ -359,7 +359,7 @@ class Planter:
         )
 
     def _recalc_discount(self, inv: Invoice) -> Invoice:
-        """Если в накладной есть скидка, поставщик считает её от напечатанных сумм."""
+        """Якщо в накладній є знижка, постачальник рахує її від надрукованих сум."""
         terms = self.sim.ds.supplier(inv.supplier).terms(inv.contract_version)
         if not terms.discount or not any(ln.kind == "discount" for ln in inv.lines):
             return inv
@@ -407,7 +407,7 @@ class Planter:
     def _price_early(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
         supplier = self.supplier(inv)
         correct = self.rebuild(inv, items)
-        # Поставщик взял цены редакции 2, остальные условия остались от редакции 1
+        # Постачальник узяв ціни редакції 2, решта умов лишилася від редакції 1
         early = [
             Item(i.product, i.qty, i.name, self.sim.invoice_price(supplier, i.product, inv.date, 2)) for i in items
         ]

@@ -1,6 +1,6 @@
-"""Аналитика закупок: обычный SQL по витринам agent.*. Модель не участвует.
+"""Аналітика закупівель: звичайний SQL за вітринами agent.*. Модель не бере участі.
 
-Все суммы в валюте компании. В строках накладных price и amount — без ПДВ; в шапке total — с ПДВ.
+Усі суми у валюті компанії. У рядках накладних price і amount — без ПДВ; у шапці total — з ПДВ.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ def _rows(cur) -> list[dict]:
 
 
 def overview(conn: psycopg.Connection) -> dict:
-    """Первый экран: сколько под вопросом, что подорожало, что изменилось в договорах."""
+    """Перший екран: скільки під питанням, що подорожчало, що змінилося в договорах."""
     totals = conn.execute(
         "SELECT count(*), coalesce(sum(total), 0), min(invoice_date), max(invoice_date) FROM agent.invoices"
     ).fetchone()
@@ -45,7 +45,7 @@ def overview(conn: psycopg.Connection) -> dict:
 
 
 def price_changes(conn: psycopg.Connection, group_code: str | None = None, limit: int | None = None) -> list[dict]:
-    """Изменение средней цены товара: первый месяц закупки → последний (без ПДВ), по убыванию роста."""
+    """Зміна середньої ціни товару: перший місяць закупівлі → останній (без ПДВ), за спаданням зростання."""
     sql = """
         WITH monthly AS (
             SELECT l.product_code, l.product_name, l.group_name, date_trunc('month', l.invoice_date)::date AS month,
@@ -72,7 +72,7 @@ def price_changes(conn: psycopg.Connection, group_code: str | None = None, limit
 
 
 def price_history(conn: psycopg.Connection, product_code: str) -> dict:
-    """Помесячная цена товара (без ПДВ): средняя, минимум, максимум, сколько раз заказывали — по поставщикам."""
+    """Помісячна ціна товару (без ПДВ): середня, мінімум, максимум, скільки разів замовляли — за постачальниками."""
     rows = _rows(
         conn.execute(
             """
@@ -108,7 +108,7 @@ def price_history(conn: psycopg.Connection, product_code: str) -> dict:
 
 
 def spend(conn: psycopg.Connection, by: str) -> list[dict]:
-    """Расходы по месяцам (без ПДВ) в разрезе: location | category | supplier | group."""
+    """Витрати за місяцями (без ПДВ) у розрізі: location | category | supplier | group."""
     column = {
         "location": "location_name",
         "category": "category_name",
@@ -121,13 +121,13 @@ def spend(conn: psycopg.Connection, by: str) -> list[dict]:
         SELECT date_trunc('month', invoice_date)::date AS month, coalesce({column}, '—') AS name,
                round(sum(amount), 2) AS amount
         FROM agent.invoice_lines GROUP BY 1, 2 ORDER BY 1, 3 DESC
-        """  # noqa: S608 — column выбирается из словаря выше, не из ввода пользователя
+        """  # noqa: S608 — column вибирається зі словника вище, а не з введення користувача
         )
     )
 
 
 def new_items(conn: psycopg.Connection) -> list[dict]:
-    """Товары, которых не было в первый месяц: когда и где появились впервые."""
+    """Товари, яких не було в перший місяць: коли й де з'явилися вперше."""
     return _rows(
         conn.execute(
             """
@@ -146,9 +146,9 @@ def new_items(conn: psycopg.Connection) -> list[dict]:
 
 
 def supplier_comparison(conn: psycopg.Connection, vat_rate: Decimal) -> list[dict]:
-    """Один и тот же товар у разных поставщиков: средняя цена без ПДВ и «что реально платим» с ПДВ.
+    """Той самий товар у різних постачальників: середня ціна без ПДВ і «що реально платимо» з ПДВ.
 
-    Сравнивать нужно цену с ПДВ: у неплательщика (ФОП) цифра может быть выше, а платим мы меньше.
+    Порівнювати треба ціну з ПДВ: у неплатника (ФОП) цифра може бути вищою, а платимо ми менше.
     """
     return _rows(
         conn.execute(
@@ -171,7 +171,7 @@ def supplier_comparison(conn: psycopg.Connection, vat_rate: Decimal) -> list[dic
 
 
 def contract_changes(conn: psycopg.Connection) -> list[dict]:
-    """Итог сравнения редакций договоров по поставщикам: сколько изменений 🟢🔴⚪."""
+    """Підсумок порівняння редакцій договорів за постачальниками: скільки змін 🟢🔴⚪."""
     return _rows(
         conn.execute(
             """
@@ -189,7 +189,7 @@ def contract_changes(conn: psycopg.Connection) -> list[dict]:
 
 
 def findings_list(conn: psycopg.Connection) -> list[dict]:
-    """Все расхождения с источниками: накладная (и её файл), строка, акт, пункт договора."""
+    """Усі розбіжності з джерелами: накладна (і її файл), рядок, акт, пункт договору."""
     return _rows(
         conn.execute(
             """

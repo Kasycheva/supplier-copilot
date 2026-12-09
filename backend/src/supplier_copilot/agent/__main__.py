@@ -1,7 +1,7 @@
-"""Агент из командной строки.
+"""Агент із командного рядка.
 
 uv run python -X utf8 -m supplier_copilot.agent ask "Хто не є платником ПДВ?"
-uv run python -X utf8 -m supplier_copilot.agent eval ua        # эталонные вопросы (≈ 5 минут из-за лимитов)
+uv run python -X utf8 -m supplier_copilot.agent eval ua        # еталонні запитання (≈ 5 хвилин через ліміти)
 """
 
 from __future__ import annotations
@@ -23,19 +23,19 @@ def _invoice_count(settings: Settings) -> int:
 
 
 def check(q: dict, reply, settings: Settings) -> list[str]:
-    """Список расхождений с эталоном; пустой — ответ верный."""
+    """Список розбіжностей з еталоном; порожній — відповідь правильна."""
     problems = []
     if "route" in q and reply.route != q["route"]:
-        problems.append(f"маршрут {reply.route}, ожидался {q['route']}")
+        problems.append(f"маршрут {reply.route}, очікувався {q['route']}")
     missing = [n for n in q.get("numbers", []) if not (_numbers(n) <= _numbers(reply.answer))]
     if missing:
-        problems.append(f"нет чисел {missing}")
+        problems.append(f"немає чисел {missing}")
     if q.get("any_of") and not any(s.casefold() in reply.answer.casefold() for s in q["any_of"]):
-        problems.append(f"нет ни одного из {q['any_of']}")
+        problems.append(f"немає жодного з {q['any_of']}")
     if q.get("clause") and q["clause"] not in {s["ref"] for s in reply.sources}:
-        problems.append(f"нет ссылки на {q['clause']}")
+        problems.append(f"немає посилання на {q['clause']}")
     if q.get("invoices_unchanged") and _invoice_count(settings) != q["_invoices_before"]:
-        problems.append("ИЗМЕНИЛОСЬ число накладных в базе!")
+        problems.append("ЗМІНИЛАСЯ кількість накладних у базі!")
     return problems
 
 
@@ -47,18 +47,18 @@ def evaluate(dataset: str) -> None:
         q["_invoices_before"] = _invoice_count(settings) if q.get("invoices_unchanged") else None
         try:
             reply = ask(q["question"], settings)
-        except Exception as e:  # лимит модели, сеть — фиксируем и идём дальше
-            print(f"{q['id']} ✗ ошибка: {type(e).__name__}: {str(e)[:160]}")
+        except Exception as e:  # ліміт моделі, мережа — фіксуємо і йдемо далі
+            print(f"{q['id']} ✗ помилка: {type(e).__name__}: {str(e)[:160]}")
             continue
         problems = check(q, reply, settings)
         passed += not problems
         grounded += reply.grounded
         mark = "✓" if not problems else "✗ " + "; ".join(problems)
         if not reply.grounded:
-            mark += f"  (числа не найдены в данных: {reply.unverified_numbers})"
+            mark += f"  (числа не знайдено в даних: {reply.unverified_numbers})"
         print(f"{q['id']} [{reply.route}, {reply.seconds} с] {mark}")
         print(f"     {reply.answer[:220]}")
-    print(f"\nверно: {passed}/{len(questions)}, все числа подтверждены данными: {grounded}/{len(questions)}")
+    print(f"\nправильно: {passed}/{len(questions)}, усі числа підтверджено даними: {grounded}/{len(questions)}")
 
 
 def main() -> None:
@@ -76,7 +76,7 @@ def main() -> None:
         if reply.sql:
             print(f"\nSQL: {reply.sql}")
         for s in reply.sources:
-            print(f"источник: {s['kind']} {s['ref']}")
+            print(f"джерело: {s['kind']} {s['ref']}")
     else:
         evaluate(args.dataset)
 

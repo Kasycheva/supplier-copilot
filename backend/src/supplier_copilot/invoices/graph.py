@@ -1,17 +1,18 @@
-"""Граф загрузки накладной (LangGraph).
+"""Граф завантаження накладної (LangGraph).
 
-    START → extract → normalize → validate → review (⏸ пауза: человек) → save → END
+    START → extract → normalize → validate → review (⏸ пауза: людина) → save → END
 
-Состояние графа хранится в Postgres (схема graph), поэтому пауза переживает перезапуск сервера:
-человек может подтвердить накладную хоть на следующий день — граф продолжит с того же места.
+Стан графа зберігається в Postgres (схема graph), тому пауза переживає перезапуск сервера:
+людина може підтвердити накладну хоч наступного дня — граф продовжить із того самого місця.
 
-В состоянии только JSON-совместимые значения (числа — строками), чтобы его можно было сохранить.
+У стані лише JSON-сумісні значення (числа — рядками), щоб його можна було зберегти.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, TypedDict
 
 import psycopg
@@ -31,7 +32,8 @@ from supplier_copilot.invoices.validate import check_invoice
 
 class IngestState(TypedDict, total=False):
     document_id: int
-    auto_confirm: bool  # загрузка готового набора: без паузы
+    demo_path: str  # прогін прикладу: файл із диска; дубль не перевіряється, у базу не пишеться
+    auto_confirm: bool  # завантаження готового набору: без паузи
     extracted: dict  # ExtractedInvoice
     extract_method: str  # pdf | llm
     supplier_code: str | None
@@ -45,12 +47,12 @@ class IngestState(TypedDict, total=False):
 
 @dataclass
 class Deps:
-    """Что нужно шагам графа: подключение к базе (роль sc_app), справочник, настройки."""
+    """Що потрібно крокам графа: підключення до бази (роль sc_app), довідник, налаштування."""
 
     conn: psycopg.Connection
     catalog: Catalog
     settings: Settings
-    vat_rate: Decimal  # из профиля компании (company.yaml), а не из кода
+    vat_rate: Decimal  # із профілю компанії (company.yaml), а не з коду
 
 
 def _dump(model: BaseModel) -> dict:
@@ -58,7 +60,7 @@ def _dump(model: BaseModel) -> dict:
 
 
 def _round_money(inv: ExtractedInvoice) -> ExtractedInvoice:
-    """Модель может вернуть 16488.0 — приводим суммы к копейкам, как в документе."""
+    """Модель може повернути 16488.0 — приводимо суми до копійок, як у документі."""
     for ln in inv.lines:
         ln.price, ln.amount = money(ln.price), money(ln.amount)
     inv.subtotal, inv.vat, inv.total = money(inv.subtotal), money(inv.vat), money(inv.total)
@@ -67,12 +69,16 @@ def _round_money(inv: ExtractedInvoice) -> ExtractedInvoice:
 
 def build_graph(deps: Deps, checkpointer=None):
     def extract(state: IngestState) -> dict:
-        content, mime, _name = repo.load_document(deps.conn, state["document_id"])
+        if state.get("demo_path"):
+            path = Path(state["demo_path"])
+            content, mime = path.read_bytes(), "application/pdf" if path.suffix == ".pdf" else "image/jpeg"
+        else:
+            content, mime, _name = repo.load_document(deps.conn, state["document_id"])
         if mime == "application/pdf":
             try:
                 return {"extracted": _dump(extract_pdf(content)), "extract_method": "pdf"}
             except NotRecognized:
-                pass  # незнакомый макет или скан в PDF — передаём модели
+                pass  # незнайомий макет або скан у PDF — передаємо моделі
         invoice = _round_money(extract_llm(content, mime, deps.settings))
         return {"extracted": _dump(invoice), "extract_method": "llm"}
 
@@ -81,7 +87,7 @@ def build_graph(deps: Deps, checkpointer=None):
         supplier = deps.catalog.supplier_by_name(invoice.supplier_name)
         location = deps.catalog.location_by_text(invoice.delivery_to)
         matches = [match_line(ln, supplier, deps.catalog) for ln in invoice.lines]
-        # Модель — только для непонятных строк и только при ручной загрузке (массовая — без расходов)
+        # Модель — лише для незрозумілих рядків і лише під час ручного завантаження (масове — без витрат)
         if not state.get("auto_confirm") and deps.settings.google_api_key is not None:
             for m in matches:
                 if m.product_code is None and m.candidates:
@@ -116,7 +122,8 @@ def build_graph(deps: Deps, checkpointer=None):
                 )
         if supplier:
             s = deps.catalog.suppliers[supplier]
-            for same in repo.find_same_number(deps.conn, s["id"], invoice.number):
+            same_number = [] if state.get("demo_path") else repo.find_same_number(deps.conn, s["id"], invoice.number)
+            for same in same_number:
                 issues.append(
                     Issue(
                         code="duplicate_number",
@@ -126,14 +133,14 @@ def build_graph(deps: Deps, checkpointer=None):
                         ),
                     )
                 )
-            # Арифметика и ПДВ (invoices/validate.py)
+            # Арифметика й ПДВ (invoices/validate.py)
             issues += check_invoice(invoice, vat_payer=s["vat_payer"], vat_rate=deps.vat_rate)
         return {"issues": [_dump(i) for i in issues]}
 
     def review(state: IngestState) -> dict:
         if state.get("auto_confirm"):
             return {"decision": _dump(ReviewDecision(action="confirm"))}
-        # ⏸ Пауза: показываем человеку всё, что нужно для решения. Ответ придёт через Command(resume=...)
+        # ⏸ Пауза: показуємо людині все, що потрібно для рішення. Відповідь прийде через Command(resume=...)
         answer = interrupt(
             {
                 "extracted": state["extracted"],
@@ -152,7 +159,7 @@ def build_graph(deps: Deps, checkpointer=None):
         if decision.action == "reject" or supplier is None or location is None:
             return {"status": "rejected", "invoice_id": None}
         matches = [LineMatch.model_validate(m) for m in state["matches"]]
-        for m in matches:  # исправления человека важнее автоматического сопоставления
+        for m in matches:  # виправлення людини важливіші за автоматичне зіставлення
             if m.line_no in decision.products:
                 m.product_code, m.method = decision.products[m.line_no], "human"
         invoice_id = repo.save_invoice(
@@ -186,6 +193,6 @@ def build_graph(deps: Deps, checkpointer=None):
 
 
 def review_payload(result: Any) -> dict | None:
-    """Что показать человеку, если граф остановился на паузе."""
+    """Що показати людині, якщо граф зупинився на паузі."""
     interrupts = getattr(result, "interrupts", None)
     return interrupts[0].value if interrupts else None

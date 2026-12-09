@@ -1,4 +1,4 @@
-"""Командная строка: uv run python -X utf8 -m supplier_copilot.datagen ua"""
+"""Командний рядок: uv run python -X utf8 -m supplier_copilot.datagen ua"""
 
 import argparse
 import json
@@ -11,9 +11,9 @@ DATA_ROOT = Path(__file__).resolve().parents[4] / "data"
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Генерация демо-данных")
-    parser.add_argument("dataset", help="папка набора в data/, например ua")
-    parser.add_argument("--no-photos", action="store_true", help="не делать фото накладных (быстрее)")
+    parser = argparse.ArgumentParser(description="Генерація вигаданих даних")
+    parser.add_argument("dataset", help="папка набору в data/, наприклад ua")
+    parser.add_argument("--no-photos", action="store_true", help="не робити фото накладних (швидше)")
     args = parser.parse_args()
 
     started = time.perf_counter()

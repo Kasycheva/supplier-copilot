@@ -1,6 +1,6 @@
-"""Что агент знает о данных: описание витрин agent.* (из самой базы), поставщики, объекты, категории.
+"""Що агент знає про дані: опис вітрин agent.* (із самої бази), постачальники, об'єкти, категорії.
 
-Описание читается из базы, а не пишется руками: добавили витрину или колонку — агент узнает сам.
+Опис читається з бази, а не пишеться вручну: додали вітрину чи колонку — агент дізнається сам.
 """
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ import psycopg
 
 @dataclass
 class AgentContext:
-    views: dict[str, str]  # имя витрины → её описание для модели
-    reference: str  # поставщики, объекты, категории — чтобы модель писала правильные коды
+    views: dict[str, str]  # назва вітрини → її опис для моделі
+    reference: str  # постачальники, об'єкти, категорії — щоб модель писала правильні коди
 
     @property
     def view_names(self) -> set[str]:
@@ -24,7 +24,7 @@ class AgentContext:
 
 
 def load_context(conn: psycopg.Connection) -> AgentContext:
-    """conn — подключение под ролью агента: он видит ровно то, что ему разрешено."""
+    """conn — підключення під роллю агента: він бачить рівно те, що йому дозволено."""
     rows = conn.execute(
         """
         SELECT c.relname, obj_description(c.oid, 'pg_class'),
@@ -44,7 +44,7 @@ def load_context(conn: psycopg.Connection) -> AgentContext:
     ).fetchall()
     locations = conn.execute("SELECT location_code, location_name FROM agent.locations ORDER BY 1").fetchall()
     categories = conn.execute("SELECT DISTINCT category_code, category_name FROM agent.products ORDER BY 1").fetchall()
-    # Справочник небольшой (десятки товаров) — даём модели целиком, чтобы она фильтровала по коду, а не угадывала имя
+    # Довідник невеликий (десятки товарів) — даємо моделі цілком, щоб вона фільтрувала за кодом, а не вгадувала назву
     products = conn.execute("SELECT product_code, product_name, unit, category_code FROM agent.products ORDER BY 1")
     reference = (
         "Suppliers: "

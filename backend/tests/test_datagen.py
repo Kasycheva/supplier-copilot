@@ -1,4 +1,4 @@
-"""Тесты генератора демо-данных: правильность чисел, эталон, воспроизводимость, читаемость PDF."""
+"""Тести генератора вигаданих даних: правильність чисел, еталон, відтворюваність, читабельність PDF."""
 
 from decimal import Decimal
 from pathlib import Path
@@ -29,7 +29,7 @@ def result(ds):
 def test_money_format():
     assert fmt_money(Decimal("1150.5")) == "1 150,50"
     assert fmt_money(Decimal("-325.2")) == "-325,20"
-    assert money("2.345") == Decimal("2.35")  # половина вверх, как в бухгалтерии
+    assert money("2.345") == Decimal("2.35")  # половина вгору, як у бухгалтерії
 
 
 def test_same_seed_gives_same_data(ds, result):
@@ -44,7 +44,7 @@ def test_volume_matches_spec(result):
 
 
 def test_clean_invoices_are_arithmetically_correct(ds, result):
-    """В накладных без заложенных ошибок: сумма строки = кол-во × цена, итоги и ПДВ сходятся."""
+    """У накладних без закладених помилок: сума рядка = к-сть × ціна, підсумки й ПДВ сходяться."""
     flagged = {d.invoice_file for d in result.discrepancies}
     rate = ds.company.vat_rate
     for inv in result.invoices:
@@ -88,20 +88,20 @@ def test_discrepancies_point_to_real_documents(result):
 
 
 def test_known_overpayments(result):
-    """Несколько случаев, посчитанных вручную."""
+    """Кілька випадків, порахованих вручну."""
     by_id = {d.id: d for d in result.discrepancies}
-    # 8 мешков × (1150 − 1100) × 1,2 ПДВ
+    # 8 мішків × (1150 − 1100) × 1,2 ПДВ
     assert by_id["D01-CEN"].overpayment == Decimal("480.00")
-    # 100 грн лишних в сумме строки × 1,2 ПДВ
+    # 100 грн зайвих у сумі рядка × 1,2 ПДВ
     assert by_id["D06"].overpayment == Decimal("120.00")
     # доставка 300 грн × 1,2 ПДВ
     assert by_id["D08"].overpayment == Decimal("360.00")
-    # пересорт: 8 мешков × (1180 − 1040) × 1,2
+    # пересорт: 8 мішків × (1180 − 1040) × 1,2
     assert by_id["D12"].overpayment == Decimal("1344.00")
 
 
 def test_contract_changes_catch_hidden_vat_trap(ds):
-    """VF: цены во 2-й редакции на вид ниже, но они без ПДВ — фактически дороже."""
+    """VF: ціни в 2-й редакції на вигляд нижчі, але вони без ПДВ — фактично дорожчі."""
     changes = compare_contracts(ds, ds.supplier("VF"))
     vat = next(c for c in changes if c.topic == "ПДВ у цінах")
     assert vat.assessment == "bad"
@@ -117,7 +117,7 @@ def test_contract_renumbering_is_neutral(ds):
 
 
 def test_invoice_pdf_is_readable(ds, result, tmp_path):
-    """Кириллица и суммы читаются из PDF так же, как были записаны."""
+    """Кирилиця й суми читаються з PDF так само, як були записані."""
     inv = next(i for i in result.invoices if i.supplier == "PS")
     loc = ds.location(inv.location)
     path = tmp_path / "invoice.pdf"

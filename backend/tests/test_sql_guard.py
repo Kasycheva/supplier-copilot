@@ -1,4 +1,4 @@
-"""Проверка SQL агента: разрешённое проходит, опасное — нет (до того, как запрос попадёт в базу)."""
+"""Перевірка SQL агента: дозволене проходить, небезпечне — ні (до того, як запит потрапить у базу)."""
 
 import pytest
 
@@ -18,7 +18,7 @@ VIEWS = {"invoice_lines", "invoices", "products", "suppliers", "contract_prices"
         "ON p.product_code = l.product_code GROUP BY 1",
         "SELECT to_char(invoice_date, 'YYYY-MM'), count(*) FROM agent.invoices GROUP BY 1",
         "SELECT supplier_code FROM agent.invoices UNION SELECT supplier_code FROM agent.suppliers",
-        "SELECT 1 -- DELETE FROM core.invoices",  # слово DELETE в комментарии — не команда
+        "SELECT 1 -- DELETE FROM core.invoices",  # слово DELETE у коментарі — не команда
     ],
 )
 def test_allowed(sql):
@@ -32,16 +32,16 @@ def test_allowed(sql):
         ("DELETE FROM agent.invoices", "SELECT"),
         ("UPDATE agent.invoices SET total = 0", "SELECT"),
         ("DROP VIEW agent.invoices", "SELECT"),
-        ("SELECT 1; DELETE FROM core.invoices", "ровно один"),
+        ("SELECT 1; DELETE FROM core.invoices", "рівно один"),
         ("SELECT * FROM core.invoices", "недоступна"),
-        ("SELECT * FROM invoices", "недоступна"),  # без схемы — не пройдёт мимо проверки
+        ("SELECT * FROM invoices", "недоступна"),  # без схеми — не пройде повз перевірку
         ("SELECT * FROM pg_catalog.pg_roles", "недоступна"),
         ("SELECT * FROM agent.invoices i JOIN core.documents d ON d.id = i.invoice_id", "недоступна"),
-        ("SELECT pg_sleep(10)", "не разрешена"),
-        ("SELECT pg_read_file('/etc/passwd')", "не разрешена"),
-        ("SELECT set_config('statement_timeout', '0', false)", "не разрешена"),
-        ("SELECT * INTO agent.copy FROM agent.invoices", "Запрещённая"),
-        ("WITH d AS (DELETE FROM agent.invoices RETURNING *) SELECT * FROM d", "Запрещённая"),
+        ("SELECT pg_sleep(10)", "не дозволена"),
+        ("SELECT pg_read_file('/etc/passwd')", "не дозволена"),
+        ("SELECT set_config('statement_timeout', '0', false)", "не дозволена"),
+        ("SELECT * INTO agent.copy FROM agent.invoices", "Заборонена"),
+        ("WITH d AS (DELETE FROM agent.invoices RETURNING *) SELECT * FROM d", "Заборонена"),
         ("SELECT * FROM (SELECT * FROM core.suppliers) s", "недоступна"),
         ("this is not sql at all", "."),
     ],

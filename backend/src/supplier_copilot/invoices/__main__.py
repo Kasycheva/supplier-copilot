@@ -1,8 +1,8 @@
-"""Загрузка готового набора в базу через граф (с автоподтверждением) и оценка качества.
+"""Завантаження готового набору в базу через граф (з автопідтвердженням) і оцінка якості.
 
-uv run python -X utf8 -m supplier_copilot.invoices load ua      # накладные и акты в базу
-uv run python -X utf8 -m supplier_copilot.invoices eval ua      # точность распознавания и нормализации
-uv run python -X utf8 -m supplier_copilot.invoices eval-photos ua   # фото через модель (6 запросов к Gemini)
+uv run python -X utf8 -m supplier_copilot.invoices load ua      # накладні й акти в базу
+uv run python -X utf8 -m supplier_copilot.invoices eval ua      # точність розпізнавання й нормалізації
+uv run python -X utf8 -m supplier_copilot.invoices eval-photos ua   # фото через модель (6 запитів до Gemini)
 """
 
 from __future__ import annotations
@@ -42,14 +42,14 @@ def load(dataset: str) -> None:
     issue_codes: Counter[str] = Counter()
     methods: Counter[str] = Counter()
     with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
-        conn.autocommit = True  # каждая накладная сохраняется своей транзакцией (внутри save_invoice)
+        conn.autocommit = True  # кожна накладна зберігається своєю транзакцією (усередині save_invoice)
         deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=vat_rate)
-        graph = build_graph(deps)  # без checkpointer: автоподтверждение, паузы не будет
+        graph = build_graph(deps)  # без checkpointer: автопідтвердження, паузи не буде
         for inv in sorted(expected, key=lambda i: (i["date"], i["file"])):
             content = (out / inv["file"]).read_bytes()
             doc_id, existed = repo.store_document(conn, content, inv["file"], "application/pdf", "invoice")
             if existed and conn.execute("SELECT 1 FROM core.invoices WHERE document_id = %s", (doc_id,)).fetchone():
-                statuses["уже загружена"] += 1
+                statuses["уже завантажено"] += 1
                 continue
             result = graph.invoke({"document_id": doc_id, "auto_confirm": True})
             statuses[result["status"]] += 1
@@ -65,23 +65,23 @@ def load(dataset: str) -> None:
             "SELECT (SELECT count(*) FROM core.invoices), (SELECT count(*) FROM core.invoice_lines),"
             " (SELECT count(*) FROM core.acts)"
         ).fetchone()
-    print(f"накладные: {dict(statuses)}")
-    print(f"как сопоставлены строки: {dict(methods)}")
-    print(f"найденные проблемы: {dict(issue_codes) or 'нет (шаг «Проверить» ещё не написан)'}")
-    print(f"актов загружено: {acts_loaded}")
-    print(f"в базе: накладных {counts[0]}, строк {counts[1]}, актов {counts[2]}")
-    print(f"время: {time.perf_counter() - started:.0f} с")
+    print(f"накладні: {dict(statuses)}")
+    print(f"як зіставлено рядки: {dict(methods)}")
+    print(f"знайдені проблеми: {dict(issue_codes) or 'немає'}")
+    print(f"актів завантажено: {acts_loaded}")
+    print(f"у базі: накладних {counts[0]}, рядків {counts[1]}, актів {counts[2]}")
+    print(f"час: {time.perf_counter() - started:.0f} с")
 
 
 def evaluate(dataset: str) -> None:
-    """Точность без базы: распознавание (поля и строки) и нормализация (код товара) против эталона."""
+    """Точність без бази: розпізнавання (поля й рядки) і нормалізація (код товару) проти еталона."""
     settings = Settings()
     out, expected = _expected(dataset)
     with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
         catalog = repo.load_catalog(conn)
     vat_rate = load_dataset(DATA_ROOT / dataset).company.vat_rate
     discrepancies = json.loads((out / "expected" / "discrepancies.json").read_text(encoding="utf-8"))
-    # Шаг «Проверить» видит только ошибки внутри самой накладной; остальное — сверка с договором (этап 6)
+    # Крок «Перевірити» бачить лише помилки всередині самої накладної; решта — звірка з договором (етап 6)
     should_flag = {d["invoice_file"] for d in discrepancies if d["kind"] in ("arithmetic_error", "vat_non_payer")}
     flagged: set[str] = set()
     fields_ok = lines_total = lines_ok = matched = mismatched = 0
@@ -99,12 +99,12 @@ def evaluate(dataset: str) -> None:
                 matched += code == b["product"]
                 mismatched += code is not None and code != b["product"]
     goods = sum(1 for inv in expected for ln in inv["lines"] if ln["kind"] == "goods")
-    print(f"распознавание: шапка верна в {fields_ok}/{len(expected)} накладных, строки {lines_ok}/{lines_total}")
+    print(f"розпізнавання: шапка правильна в {fields_ok}/{len(expected)} накладних, рядки {lines_ok}/{lines_total}")
     undecided = goods - matched - mismatched
-    print(f"нормализация: верно {matched}/{goods} строк товара, ошибочно {mismatched}, без решения {undecided}")
+    print(f"нормалізація: правильно {matched}/{goods} рядків товару, помилково {mismatched}, без рішення {undecided}")
     print(
-        f"проверка арифметики и ПДВ: найдено {len(flagged & should_flag)}/{len(should_flag)} заложенных, "
-        f"ложных тревог {len(flagged - should_flag)}"
+        f"перевірка арифметики й ПДВ: знайдено {len(flagged & should_flag)}/{len(should_flag)} закладених, "
+        f"хибних тривог {len(flagged - should_flag)}"
     )
 
 
@@ -127,13 +127,13 @@ def evaluate_photos(dataset: str) -> None:
             Decimal(exp["total"]),
         )
         print(
-            f"{p['photo']}: шапка {'✓' if head_ok else '✗'}, строки {lines_ok}/{len(exp['lines'])}, "
+            f"{p['photo']}: шапка {'✓' if head_ok else '✗'}, рядки {lines_ok}/{len(exp['lines'])}, "
             f"{time.perf_counter() - started:.0f} с"
         )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Загрузка накладных")
+    parser = argparse.ArgumentParser(description="Завантаження накладних")
     parser.add_argument("command", choices=["load", "eval", "eval-photos"])
     parser.add_argument("dataset", nargs="?", default="ua")
     args = parser.parse_args()

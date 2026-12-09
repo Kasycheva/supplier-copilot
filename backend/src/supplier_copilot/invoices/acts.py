@@ -1,6 +1,6 @@
-"""Акты о расхождениях при приёмке: распознавание (pdfplumber) и запись в базу.
+"""Акти про розбіжності під час приймання: розпізнавання (pdfplumber) і запис у базу.
 
-Акт — документ склада: «в накладной 25 кг, приняли 23,4». Без него недовоз и пересорт не найти.
+Акт — документ складу: «у накладній 25 кг, прийняли 23,4». Без нього недовіз і пересорт не знайти.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ def extract_act(content: bytes) -> dict:
     location = re.search(r"^Об'єкт:\s*(.+)$", text, flags=re.MULTILINE)
     table = next((t for t in tables if t and (t[0][0] or "").strip() == "№"), None)
     if not (number and day and invoice and supplier and location and table):
-        raise NotRecognized("это не акт о расхождениях знакомого вида")
+        raise NotRecognized("це не акт про розбіжності знайомого вигляду")
     lines = []
     for row in table[1:]:
         cells = [(c or "").replace("\n", " ").strip() for c in row]
@@ -54,13 +54,13 @@ def extract_act(content: bytes) -> dict:
 
 
 def save_act(conn: psycopg.Connection, act: dict, catalog: Catalog, document_id: int) -> int | None:
-    """Записывает акт, если такого номера ещё нет. Возвращает id или None (уже был)."""
+    """Записує акт, якщо такого номера ще немає. Повертає id або None (уже був)."""
     if conn.execute("SELECT 1 FROM core.acts WHERE number = %s", (act["number"],)).fetchone():
         return None
     supplier = catalog.supplier_by_name(act["supplier_name"])
     location = catalog.location_by_text(act["location_name"])
     if supplier is None or location is None:
-        raise NotRecognized("не удалось определить поставщика или объект акта")
+        raise NotRecognized("не вдалося визначити постачальника або об'єкт акта")
     invoice = conn.execute(
         "SELECT id FROM core.invoices WHERE supplier_id = %s AND number = %s ORDER BY id LIMIT 1",
         (catalog.suppliers[supplier]["id"], act["invoice_number"]),

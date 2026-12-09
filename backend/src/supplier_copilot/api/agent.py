@@ -1,4 +1,4 @@
-"""API агента: POST /api/agent/ask {"question": "..."} → ответ со ссылками на источники."""
+"""API агента: POST /api/agent/ask {"question": "..."} → відповідь із посиланнями на джерела."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ class Question(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
-    # За прокси (Vercel) настоящий адрес — первый в X-Forwarded-For
+    # За проксі (Vercel) справжня адреса — перша в X-Forwarded-For
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()

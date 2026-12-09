@@ -1,4 +1,4 @@
-"""Генерация набора: справочники → PDF и эталон в data/<набор>/generated/."""
+"""Генерація набору: довідники → PDF і еталон у data/<набір>/generated/."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from supplier_copilot.datagen.pdf import (
 from supplier_copilot.datagen.photos import photo_from_pdf
 from supplier_copilot.datagen.simulate import Simulator
 
-MARKER = ".generated"  # папку с этим файлом генератор может безопасно очищать
+MARKER = ".generated"  # папку з цим файлом генератор може безпечно очищати
 PHOTO_COUNT = 6
 
 
@@ -36,17 +36,17 @@ def _dump(path: Path, data: object) -> None:
 
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(data, ensure_ascii=False, indent=2, default=default) + "\n"
-    # newline="\n": одинаковые байты на Windows и Linux (иначе Windows пишет \r\n)
+    # newline="\n": однакові байти на Windows і Linux (інакше Windows пише \r\n)
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
 def _prepare(out: Path) -> None:
     if out.exists():
         if not (out / MARKER).exists():
-            raise RuntimeError(f"{out} существует, но создан не генератором — не трогаю")
+            raise RuntimeError(f"{out} існує, але створена не генератором — не чіпаю")
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    note = "Папка создаётся генератором и очищается при повторном запуске.\n"
+    note = "Папку створює генератор і очищає під час повторного запуску.\n"
     (out / MARKER).write_text(note, encoding="utf-8", newline="\n")
 
 
@@ -57,7 +57,7 @@ def generate(data_dir: Path, *, photos: bool = True) -> dict:
     company = ds.company
     locations = {loc.code: loc for loc in company.locations}
 
-    # Договоры и эталон изменений
+    # Договори та еталон змін
     changes = []
     for s in ds.suppliers:
         for version in (1, 2):
@@ -85,7 +85,7 @@ def generate(data_dir: Path, *, photos: bool = True) -> dict:
                 }
             )
 
-    # Накладные, акты, эталон расхождений
+    # Накладні, акти, еталон розбіжностей
     result = Simulator(ds).run()
     for inv in result.invoices:
         loc = locations[inv.location]
@@ -97,7 +97,7 @@ def generate(data_dir: Path, *, photos: bool = True) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
         render_act(act, ds.supplier(act.supplier), company, locations[act.location].name, path)
 
-    # Фото: несколько разных поставщиков, включая накладную с расхождением
+    # Фото: кілька різних постачальників, зокрема накладна з розбіжністю
     photo_files = []
     if photos:
         rng = random.Random(company.seed + 1)

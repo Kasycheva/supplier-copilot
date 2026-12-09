@@ -1,1 +1,1 @@
-"""Supplier Intelligence Copilot: бизнес-логика и API."""
+"""Supplier Intelligence Copilot: бізнес-логіка та API."""

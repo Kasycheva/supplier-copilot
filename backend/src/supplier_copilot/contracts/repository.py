@@ -1,4 +1,4 @@
-"""Договоры в базе: сохранение редакции с отпечатками пунктов, чтение для сравнения, письма о ценах."""
+"""Договори в базі: збереження редакції з відбитками пунктів, читання для порівняння, листи про ціни."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from supplier_copilot.llm import document_text, embed
 
 
 def vector_literal(values: list[float]) -> str:
-    """Список чисел → текст '[0.1,0.2,…]', который Postgres приводит к типу vector."""
+    """Список чисел → текст '[0.1,0.2,…]', який Postgres приводить до типу vector."""
     return "[" + ",".join(f"{v:.7f}" for v in values) + "]"
 
 
@@ -30,10 +30,10 @@ def clause_text(clause: Clause) -> str:
 def save_contract(
     conn: psycopg.Connection, doc: ContractDoc, catalog: Catalog, document_id: int | None, settings: Settings
 ) -> tuple[int, int]:
-    """Сохраняет редакцию договора. Возвращает (id, номер редакции). Повторно ту же редакцию не сохраняет."""
+    """Зберігає редакцію договору. Повертає (id, номер редакції). Повторно ту саму редакцію не зберігає."""
     supplier = catalog.supplier_by_name(doc.supplier_name)
     if supplier is None:
-        raise NotRecognized(f"поставщика «{doc.supplier_name}» нет в справочнике")
+        raise NotRecognized(f"постачальника «{doc.supplier_name}» немає в довіднику")
     supplier_id = catalog.suppliers[supplier]["id"]
     same = conn.execute(
         "SELECT id, version FROM core.contracts WHERE supplier_id = %s AND number = %s AND effective_from = %s",
@@ -42,13 +42,13 @@ def save_contract(
     if same:
         return same[0], same[1]
 
-    vectors = embed([clause_text(c) for c in doc.clauses], settings)  # до транзакции: запрос к модели долгий
+    vectors = embed([clause_text(c) for c in doc.clauses], settings)  # до транзакції: запит до моделі довгий
     with conn.transaction():
         version = conn.execute(
             "SELECT coalesce(max(version), 0) + 1 FROM core.contracts WHERE supplier_id = %s AND number = %s",
             (supplier_id, doc.number),
         ).fetchone()[0]
-        # Предыдущая редакция действует до дня перед вступлением новой
+        # Попередня редакція діє до дня перед набранням чинності новою
         conn.execute(
             "UPDATE core.contracts SET effective_to = %s"
             " WHERE supplier_id = %s AND number = %s AND effective_to IS NULL AND effective_from < %s",
@@ -145,7 +145,7 @@ def extract_price_notice(content: bytes) -> dict:
     )
     supplier = re.search(r"Директор (.+?)\s+_", text)
     if not m or not supplier:
-        raise NotRecognized("это не письмо об изменении цены знакомого вида")
+        raise NotRecognized("це не лист про зміну ціни знайомого вигляду")
     return {
         "notice_date": datetime.strptime(m.group(1), "%d.%m.%Y").date(),
         "contract_number": m.group(2),
@@ -164,7 +164,7 @@ def save_price_notice(conn: psycopg.Connection, notice: dict, catalog: Catalog, 
         catalog,
     ).product_code
     if supplier is None or product is None:
-        raise NotRecognized("не удалось определить поставщика или товар письма")
+        raise NotRecognized("не вдалося визначити постачальника або товар листа")
     if conn.execute("SELECT 1 FROM core.price_notices WHERE document_id = %s", (document_id,)).fetchone():
         return False
     conn.execute(

@@ -1,6 +1,6 @@
-"""API загрузки накладной: пауза на подтверждение человеком и продолжение (настоящая база Neon).
+"""API завантаження накладної: пауза на підтвердження людиною і продовження (справжня база Neon).
 
-Каждый тест убирает за собой: тестовую накладную, файл и сохранённую паузу.
+Кожен тест прибирає за собою: тестову накладну, файл і збережену паузу.
 """
 
 from pathlib import Path
@@ -18,14 +18,14 @@ from supplier_copilot.datagen.simulate import Simulator
 from supplier_copilot.db.admin import DATA_ROOT
 
 settings = Settings()
-needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="нет строк подключения к базе в backend/.env")
+needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")
 client = TestClient(app)
 GENERATED = DATA_ROOT / "ua" / "generated"
 
 
 @pytest.fixture
 def fresh_pdf(tmp_path) -> tuple[bytes, str]:
-    """Новая накладная ZO с номером, которого нет в базе."""
+    """Нова накладна ZO з номером, якого немає в базі."""
     ds = load_dataset(DATA_ROOT / "ua")
     inv = next(i for i in Simulator(ds).run().invoices if i.supplier == "ZO")
     inv = inv.model_copy(update={"number": "ЗО-TEST-01"})
@@ -86,14 +86,14 @@ def test_pause_then_reject(fresh_pdf, cleanup):
     assert review["supplier_code"] == "ZO"
     assert all(m["method"] == "exact" for m in review["matches"] if m["product_code"])
 
-    # Пауза переживает «перезагрузку страницы»: состояние читается заново из базы
+    # Пауза переживає «перезавантаження сторінки»: стан читається заново з бази
     again = client.get(f"/api/invoices/review/{first['thread_id']}").json()
     assert again["status"] == "review"
 
     done = client.post(f"/api/invoices/review/{first['thread_id']}", json={"action": "reject"}).json()
     assert done == {"thread_id": first["thread_id"], "status": "rejected", "invoice_id": None}
 
-    # Повторное решение по уже закрытой паузе не принимается
+    # Повторне рішення щодо вже закритої паузи не приймається
     assert client.post(f"/api/invoices/review/{first['thread_id']}", json={"action": "confirm"}).status_code == 409
 
 
@@ -102,7 +102,7 @@ def test_pause_then_confirm_with_correction(fresh_pdf, cleanup):
     content, number = fresh_pdf
     first = upload(content).json()
     cleanup.append(first["thread_id"])
-    # Человек исправляет товар в строке 1 (как будто сопоставление было неверным)
+    # Людина виправляє товар у рядку 1 (ніби зіставлення було хибним)
     done = client.post(
         f"/api/invoices/review/{first['thread_id']}",
         json={"action": "confirm", "products": {"1": "FLR-WH-1"}},

@@ -1,8 +1,8 @@
-"""API договоров.
+"""API договорів.
 
-GET  /api/contracts/{supplier}/compare  — сравнение двух последних редакций (готовый результат из базы)
-GET  /api/contracts/search?q=...         — поиск по смыслу в пунктах договоров
-POST /api/contracts                      — загрузить новую редакцию (PDF): сохранить и сразу сравнить
+GET  /api/contracts/{supplier}/compare  — порівняння двох останніх редакцій (готовий результат із бази)
+GET  /api/contracts/search?q=...         — пошук за змістом у пунктах договорів
+POST /api/contracts                      — завантажити нову редакцію (PDF): зберегти й одразу порівняти
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 def _connect(settings: Settings) -> psycopg.Connection:
     if settings.database_url_app is None:
-        raise HTTPException(503, "База не настроена")
+        raise HTTPException(503, "База не налаштована")
     return psycopg.connect(settings.database_url_app.get_secret_value(), autocommit=True)
 
 
@@ -55,7 +55,7 @@ def compare_versions(supplier: str, settings: SettingsDep) -> dict:
 @router.post("")
 def upload_version(file: UploadFile, settings: SettingsDep) -> dict:
     if not settings.allow_uploads:
-        raise HTTPException(403, "Завантаження документів вимкнено в демо")
+        raise HTTPException(403, "Завантаження документів на цьому сервері вимкнено")
     if file.content_type != "application/pdf":
         raise HTTPException(415, "Договір приймається у PDF")
     content = file.file.read()

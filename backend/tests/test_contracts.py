@@ -1,4 +1,4 @@
-"""Договоры: распознавание по пунктам, защита от выдумок модели, сравнение, поиск по смыслу, API."""
+"""Договори: розпізнавання за пунктами, захист від вигадок моделі, порівняння, пошук за змістом, API."""
 
 from pathlib import Path
 
@@ -14,8 +14,8 @@ from supplier_copilot.datagen.loader import load_dataset
 from supplier_copilot.db.admin import DATA_ROOT
 
 settings = Settings()
-needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="нет строк подключения к базе в backend/.env")
-needs_llm = pytest.mark.skipif(settings.google_api_key is None, reason="нет ключа Gemini в backend/.env")
+needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")
+needs_llm = pytest.mark.skipif(settings.google_api_key is None, reason="немає ключа Gemini в backend/.env")
 CONTRACTS = DATA_ROOT / "ua" / "generated" / "contracts"
 client = TestClient(app)
 
@@ -39,7 +39,7 @@ def test_numbers_are_normalized():
 
 
 def test_invented_number_is_caught():
-    """Модель написала «7 днів», а в договоре 14 и 10 — объяснение отбрасывается."""
+    """Модель написала «7 днів», а в договорі 14 і 10 — пояснення відкидається."""
     change = Change(
         change="changed",
         assessment="bad",
@@ -88,11 +88,11 @@ def test_quote_must_match_document():
 
 @needs_db
 def test_stored_comparison_zo():
-    """Сохранённое сравнение «Зернового Обрію» (без вызова модели)."""
+    """Збережене порівняння «Зернового Обрію» (без виклику моделі)."""
     result = client.get("/api/contracts/ZO/compare").json()
     by_place = {(c["clause_old"], c["clause_new"]): c for c in result["changes"]}
     assert by_place[("3.1", "3.1")]["assessment"] == "bad"  # оплата 14 → 10 днів
-    assert by_place[(None, "6.1")]["assessment"] == "good"  # новая знижка
+    assert by_place[(None, "6.1")]["assessment"] == "good"  # нова знижка
     assert by_place[("6", "7")]["change"] == "renumbered"
     assert all(c["verified"] for c in result["changes"])
 
@@ -102,7 +102,7 @@ def test_hidden_vat_trap_vf():
     result = client.get("/api/contracts/VF/compare").json()
     vat = next(c for c in result["changes"] if c["clause_new"] == "2.1")
     assert vat["assessment"] == "bad"
-    assert vat["source"] == "code"  # ПДВ оценивает код, не модель
+    assert vat["source"] == "code"  # ПДВ оцінює код, не модель
 
 
 @needs_db
@@ -113,7 +113,7 @@ def test_unknown_supplier_is_404():
 @needs_db
 @needs_llm
 def test_search_by_meaning_respects_date():
-    """Вопрос без слов «оплата» и «банківських» находит пункт об оплате; дата выбирает редакцию."""
+    """Запитання без слів «оплата» і «банківських» знаходить пункт про оплату; дата вибирає редакцію."""
     today = client.get("/api/contracts/search", params={"q": "скільки днів у нас є, щоб заплатити", "supplier": "ZO"})
     february = client.get(
         "/api/contracts/search",

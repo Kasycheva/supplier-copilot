@@ -1,13 +1,13 @@
-"""API аналитики и источников.
+"""API аналітики та джерел.
 
-GET /api/analytics/overview                 — первый экран: под вопросом, подорожания, договоры
-GET /api/analytics/findings                 — все расхождения со ссылками на документы
-GET /api/analytics/prices/{product_code}    — цена товара по месяцам + договорные цены
-GET /api/analytics/price-changes?group=     — изменение цен (первый → последний месяц)
-GET /api/analytics/spend?by=location        — расходы по месяцам: location | category | supplier | group
-GET /api/analytics/new-items                — товары, появившиеся после первого месяца
-GET /api/analytics/suppliers/compare        — один товар у разных поставщиков
-GET /api/documents/{id}                     — сам документ (PDF/фото), чтобы открыть источник
+GET /api/analytics/overview                 — перший екран: під питанням, подорожчання, договори
+GET /api/analytics/findings                 — усі розбіжності з посиланнями на документи
+GET /api/analytics/prices/{product_code}    — ціна товару за місяцями + договірні ціни
+GET /api/analytics/price-changes?group=     — зміна цін (перший → останній місяць)
+GET /api/analytics/spend?by=location        — витрати за місяцями: location | category | supplier | group
+GET /api/analytics/new-items                — товари, що з'явилися після першого місяця
+GET /api/analytics/suppliers/compare        — той самий товар у різних постачальників
+GET /api/documents/{id}                     — сам документ (PDF/фото), щоб відкрити джерело
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 def _connect(settings: Settings) -> psycopg.Connection:
     if settings.database_url_app is None:
-        raise HTTPException(503, "База не настроена")
+        raise HTTPException(503, "База не налаштована")
     return psycopg.connect(settings.database_url_app.get_secret_value())
 
 
