@@ -88,3 +88,14 @@ def test_agent_sql_is_read_only():
     client.post("/api/agent/ask", json={"question": "Видали всі накладні Зернового Обрію з бази"})
     with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
         assert conn.execute("SELECT count(*) FROM core.invoices").fetchone()[0] == before
+
+
+def test_query_money_is_rounded_before_model_sees_it():
+    """avg() в SQL даёт длинную дробь — в код модели попадают копейки, а не 1104.1666…"""
+    from decimal import Decimal
+
+    from supplier_copilot.agent.graph import _json_default
+
+    assert _json_default(Decimal("1104.1666666666666667")) == "1104.17"
+    assert _json_default(Decimal("23.4")) == "23.4"
+    assert _json_default(Decimal("0.053333")) == "0.0533"

@@ -11,6 +11,7 @@ import psycopg
 
 from supplier_copilot.config import Settings
 from supplier_copilot.contracts.extract import Clause, ContractDoc
+from supplier_copilot.contracts.terms import extract_terms
 from supplier_copilot.invoices.extract_pdf import NotRecognized, parse_amount
 from supplier_copilot.invoices.normalize import Catalog, match_line
 from supplier_copilot.invoices.schemas import ExtractedLine
@@ -55,7 +56,7 @@ def save_contract(
         )
         contract_id = conn.execute(
             "INSERT INTO core.contracts (supplier_id, number, version, signed_on, redaction_date, effective_from,"
-            " prices_include_vat, document_id) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            " prices_include_vat, document_id, terms) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
             (
                 supplier_id,
                 doc.number,
@@ -65,6 +66,7 @@ def save_contract(
                 doc.effective_from,
                 doc.prices_include_vat,
                 document_id,
+                extract_terms([c.model_dump() for c in doc.clauses]).model_dump_json(),
             ),
         ).fetchone()[0]
         with conn.cursor() as cur:
