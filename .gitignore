@@ -1,0 +1,38 @@
+# Секрети: ніколи не потрапляють у git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / фронтенд
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Редактори й система
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Локальні файли, що створюються під час роботи
+*.log
+data/uploads/
+data/tmp/
+
+# Особисті правила роботи з асистентом (не частина проєкту)
+CLAUDE.local.md

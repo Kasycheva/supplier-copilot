@@ -1,0 +1,11 @@
+[
+  {
+    "supplier": "CP",
+    "file": "letters/CP-price-notice-2026-04-20.pdf",
+    "date": "2026-04-20",
+    "effective": "2026-05-01",
+    "product": "CHOC",
+    "new_price": "341.00",
+    "reason": "Зміна пов'язана зі зростанням закупівельних цін на какао-продукти."
+  }
+]

@@ -1,0 +1,77 @@
+[
+  {
+    "number": "А-001",
+    "date": "2026-04-07",
+    "invoice_number": "ВФ-00042",
+    "supplier": "VF",
+    "location": "OBL",
+    "lines": [
+      {
+        "name": "Масло солодковершкове 82,5%",
+        "unit": "кг",
+        "invoiced_qty": "25",
+        "actual_qty": "23.4",
+        "note": "Недостача при прийманні"
+      }
+    ],
+    "file": "acts/act-001.pdf"
+  },
+  {
+    "number": "А-002",
+    "date": "2026-05-11",
+    "invoice_number": "ЗО-00113",
+    "supplier": "ZO",
+    "location": "DNP",
+    "lines": [
+      {
+        "name": "Борошно в/г (50 кг)",
+        "unit": "мішок",
+        "invoiced_qty": "8",
+        "actual_qty": "0",
+        "note": "Не надійшло"
+      },
+      {
+        "name": "Борошно пшеничне першого ґатунку, 50 кг",
+        "unit": "мішок",
+        "invoiced_qty": "0",
+        "actual_qty": "8",
+        "note": "Надійшло замість позиції вище (пересорт)"
+      }
+    ],
+    "file": "acts/act-002.pdf"
+  },
+  {
+    "number": "А-003",
+    "date": "2026-06-08",
+    "invoice_number": "ЗО-00136",
+    "supplier": "ZO",
+    "location": "CEN",
+    "lines": [
+      {
+        "name": "Борошно пш. в/г 50кг",
+        "unit": "мішок",
+        "invoiced_qty": "10",
+        "actual_qty": "9",
+        "note": "Недостача при прийманні"
+      }
+    ],
+    "file": "acts/act-003.pdf"
+  },
+  {
+    "number": "А-004",
+    "date": "2026-06-11",
+    "invoice_number": "ЧЗ-00034",
+    "supplier": "CZ",
+    "location": "CEN",
+    "lines": [
+      {
+        "name": "Засіб д/печей 1л",
+        "unit": "пляшка",
+        "invoiced_qty": "2",
+        "actual_qty": "0",
+        "note": "Не замовлялось, повернуто водію"
+      }
+    ],
+    "file": "acts/act-004.pdf"
+  }
+]

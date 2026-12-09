@@ -1,0 +1,48 @@
+[project]
+name = "supplier-copilot"
+version = "0.1.0"
+description = "AI-помічник із постачальників: договори, накладні, звірка цін і ПДВ."
+authors = [
+    { name = "Maria Kasycheva", email = "167572285+Kasycheva@users.noreply.github.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.165.2",
+    "langchain>=1.5.2",
+    "langchain-google-genai>=4.5.4",
+    "langgraph>=1.2.25",
+    "langgraph-checkpoint-postgres>=3.2.1",
+    "pdfplumber>=0.11.11",
+    "pgvector>=0.5.1",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.34",
+    "pyyaml>=6.0.4",
+    "sqlglot>=30.39.0",
+    "uvicorn>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "fpdf2>=2.9.0",
+    "httpx>=0.29.0",
+    "pip-audit>=2.10.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["db: тести зі справжньою базою Neon (потрібні рядки підключення в backend/.env)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F — помилки, I — порядок імпортів, UP — сучасний синтаксис, B — часті баги
+select = ["E", "F", "I", "UP", "B"]

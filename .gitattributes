@@ -1,0 +1,11 @@
+# Текстові файли зберігаються в git з переносами рядків LF (як у Linux і GitHub Actions)
+* text=auto eol=lf
+
+# Двійкові файли не чіпаємо
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ttf binary
+*.otf binary
+*.woff2 binary

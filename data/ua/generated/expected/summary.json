@@ -1,0 +1,15 @@
+{
+  "company": "ТОВ «Ваш хліб»",
+  "period": {
+    "start": "2026-01-01",
+    "end": "2026-06-30"
+  },
+  "invoices": 466,
+  "acts": 4,
+  "contracts": 12,
+  "price_notices": 1,
+  "photos": 6,
+  "discrepancies": 18,
+  "overpayment_total": "30060.20",
+  "purchases_total": "5775485.44"
+}
