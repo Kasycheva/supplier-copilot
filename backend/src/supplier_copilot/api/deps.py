@@ -11,8 +11,9 @@ from contextlib import contextmanager
 from typing import Annotated
 
 import psycopg
-from fastapi import Depends, Header, HTTPException, Query
+from fastapi import Depends, Header, HTTPException, Query, Request
 
+from supplier_copilot import limits
 from supplier_copilot.config import Settings, get_settings
 from supplier_copilot.scope import DatabaseNotConfigured, Role, Scope, UnknownDataset
 
@@ -31,6 +32,26 @@ def get_scope(
 
 
 ScopeDep = Annotated[Scope, Depends(get_scope)]
+
+
+def client_ip(request: Request) -> str:
+    """Адреса відвідувача. Vercel сам виставляє ці заголовки (заголовки клієнта він перезаписує),
+    тому довіряємо їм; без проксі береться адреса сокета."""
+    for header in ("x-vercel-forwarded-for", "x-forwarded-for"):
+        value = request.headers.get(header)
+        if value:
+            return value.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_limit(request: Request, settings: Settings) -> None:
+    """Зараховує запит відвідувача до ліміту на годину; перевищено — 429.
+
+    Викликається перед усім, що витрачає квоту моделі (запитання агентові, пошук за змістом, розпізнавання фото).
+    """
+    allowed, _remaining = limits.take(limits.client_key(client_ip(request), settings), settings)
+    if not allowed:
+        raise HTTPException(429, "Ліміт запитів на годину вичерпано. Спробуйте пізніше.")
 
 
 @contextmanager

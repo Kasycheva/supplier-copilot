@@ -10,9 +10,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
 
-from supplier_copilot.api.deps import ScopeDep, connect
+from supplier_copilot.api.deps import ScopeDep, connect, enforce_limit
 from supplier_copilot.contracts.compare import compare
 from supplier_copilot.contracts.extract import extract_contract
 from supplier_copilot.contracts.repository import save_contract
@@ -25,21 +25,33 @@ router = APIRouter(prefix="/api/contracts", tags=["contracts"])
 
 @router.get("/search")
 def search(
+    request: Request,
     scope: ScopeDep,
     q: Annotated[str, Query(min_length=3, max_length=300)],
     supplier: str | None = None,
     on: date | None = None,
     limit: Annotated[int, Query(ge=1, le=10)] = 5,
 ) -> list[ClauseHit]:
+    enforce_limit(request, scope.settings)  # пошук викликає модель ембедингів: рахуємо в ліміт відвідувача
     with connect(scope, autocommit=True) as conn:
         return search_clauses(conn, q, scope.settings, supplier_code=supplier, on_date=on, limit=limit)
 
 
 @router.get("/{supplier}/compare")
-def compare_versions(supplier: str, scope: ScopeDep) -> dict:
+def compare_versions(request: Request, supplier: str, scope: ScopeDep) -> dict:
+    # Публічна версія віддає лише готові порівняння; нове порівняння потребує моделі й іде під ліміт
+    public = scope.settings.environment == "demo"
     with connect(scope, autocommit=True) as conn:
         try:
-            return compare(conn, scope, supplier.upper())
+            return compare(
+                conn,
+                scope,
+                supplier.upper(),
+                compute=not public,
+                on_compute=lambda: enforce_limit(request, scope.settings),
+            )
+        except LookupError as e:
+            raise HTTPException(404, "Порівняння для цього постачальника ще не підготовлено") from e
         except ValueError as e:
             raise HTTPException(404, str(e)) from e
 

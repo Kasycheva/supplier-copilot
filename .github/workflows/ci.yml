@@ -26,6 +26,11 @@ jobs:
       # Тести з базою й моделлю пропускаються без секретів: у CI вони не потрібні
       - run: uv run pytest -q
       - run: uv run --with pip-audit pip-audit --skip-editable
+      # Vercel ставить залежності з requirements.txt у корені: він має збігатися з uv.lock
+      - name: requirements.txt відповідає uv.lock
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o ../requirements.txt
+          git diff --exit-code ../requirements.txt
 
   frontend:
     name: "Інтерфейс: типи, стиль, тести, збірка, вразливості"
