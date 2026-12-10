@@ -1,0 +1,193 @@
+{
+  "Який строк оплати зараз у договорі із Зерновим Обрієм?": {
+    "question": "Який строк оплати зараз у договорі із Зерновим Обрієм?",
+    "language": "uk",
+    "route": "contracts",
+    "answer": "Покупець оплачує кожну поставку протягом 10 банківських днів з дати поставки.",
+    "sources": [
+      {
+        "kind": "clause",
+        "ref": "ЗО-12/2025 ред.2 п.3.1"
+      }
+    ],
+    "sql": null,
+    "rows": [],
+    "hits": [
+      {
+        "supplier_code": "ZO",
+        "contract_number": "ЗО-12/2025",
+        "version": 2,
+        "clause_no": "3.1",
+        "body": "Покупець оплачує кожну поставку протягом 10 банківських днів з дати поставки.",
+        "ref": "ЗО-12/2025 ред.2 п.3.1"
+      },
+      {
+        "supplier_code": "ZO",
+        "contract_number": "ЗО-12/2025",
+        "version": 2,
+        "clause_no": "3.2",
+        "body": "Підставою для оплати є видаткова накладна, підписана уповноваженими особами Сторін.",
+        "ref": "ЗО-12/2025 ред.2 п.3.2"
+      },
+      {
+        "supplier_code": "ZO",
+        "contract_number": "ЗО-12/2025",
+        "version": 2,
+        "clause_no": "4.2",
+        "body": "Доставка здійснюється за рахунок Постачальника.",
+        "ref": "ЗО-12/2025 ред.2 п.4.2"
+      },
+      {
+        "supplier_code": "ZO",
+        "contract_number": "ЗО-12/2025",
+        "version": 2,
+        "clause_no": "5.1",
+        "body": "Приймання за кількістю здійснюється в момент поставки. У разі розбіжностей складається акт про розбіжності. Претензії щодо кількості приймаються протягом 3 календарних днів з дати поставки.",
+        "ref": "ЗО-12/2025 ред.2 п.5.1"
+      }
+    ],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 3.7
+  },
+  "Hvor mye brukte vi på emballasje i mars 2026, uten MVA?": {
+    "question": "Hvor mye brukte vi på emballasje i mars 2026, uten MVA?",
+    "language": "no",
+    "route": "data",
+    "answer": "Vi brukte 86613,80 UAH på emballasje i mars 2026, uten MVA.",
+    "sources": [],
+    "sql": "SELECT sum(amount) AS total_amount_without_vat FROM agent.invoice_lines WHERE category_code = 'PACK' AND invoice_date >= '2026-03-01' AND invoice_date <= '2026-03-31' AND kind = 'goods'",
+    "rows": [
+      {
+        "total_amount_without_vat": "86613.80"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 6.9
+  },
+  "Can Цукрова Пристань raise prices without our consent?": {
+    "question": "Can Цукрова Пристань raise prices without our consent?",
+    "language": "en",
+    "route": "contracts",
+    "answer": "The supplier has the right to change product prices by notifying the Buyer in writing at least 10 calendar days before the change date without requiring our consent.",
+    "sources": [
+      {
+        "kind": "clause",
+        "ref": "ЦП-31/2025 ред.2 п.2.2"
+      }
+    ],
+    "sql": null,
+    "rows": [],
+    "hits": [
+      {
+        "supplier_code": "CP",
+        "contract_number": "ЦП-31/2025",
+        "version": 2,
+        "clause_no": "2.1",
+        "body": "Ціни у Специфікації зазначені без ПДВ. ПДВ за ставкою 20% нараховується додатково.",
+        "ref": "ЦП-31/2025 ред.2 п.2.1"
+      },
+      {
+        "supplier_code": "CP",
+        "contract_number": "ЦП-31/2025",
+        "version": 2,
+        "clause_no": "2.2",
+        "body": "Постачальник має право змінити ціни на товар, письмово повідомивши Покупця не пізніше ніж за 10 календарних днів до дати зміни.",
+        "ref": "ЦП-31/2025 ред.2 п.2.2"
+      },
+      {
+        "supplier_code": "CP",
+        "contract_number": "ЦП-31/2025",
+        "version": 2,
+        "clause_no": "6.2",
+        "body": "За прострочення поставки Постачальник сплачує пеню у розмірі 0,1% від вартості непоставленого товару за кожен день прострочення.",
+        "ref": "ЦП-31/2025 ред.2 п.6.2"
+      },
+      {
+        "supplier_code": "CP",
+        "contract_number": "ЦП-31/2025",
+        "version": 2,
+        "clause_no": "5.1",
+        "body": "Приймання за кількістю здійснюється в момент поставки. У разі розбіжностей складається акт про розбіжності. Претензії щодо кількості приймаються протягом 2 календарних днів з дати поставки.",
+        "ref": "ЦП-31/2025 ред.2 п.5.1"
+      }
+    ],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 3.0
+  },
+  "Which supplier is not a VAT payer?": {
+    "question": "Which supplier is not a VAT payer?",
+    "language": "en",
+    "route": "data",
+    "answer": "The provided facts do not contain information about whether the supplier ФОП «Пак-Майстер» (supplier_code: PM) is a VAT payer.",
+    "sources": [
+      {
+        "kind": "data",
+        "ref": "PM"
+      }
+    ],
+    "sql": "SELECT supplier_code, supplier_name FROM agent.suppliers WHERE vat_payer = false;",
+    "rows": [
+      {
+        "supplier_code": "PM",
+        "supplier_name": "ФОП «Пак-Майстер»"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 4.1
+  },
+  "Скільки всього грошей під питанням через розбіжності з договорами?": {
+    "question": "Скільки всього грошей під питанням через розбіжності з договорами?",
+    "language": "uk",
+    "route": "data",
+    "answer": "Всього під питанням через розбіжності з договорами 30060.20 грн.",
+    "sources": [],
+    "sql": "SELECT sum(overpayment) AS total_discrepancy_amount FROM agent.findings",
+    "rows": [
+      {
+        "total_discrepancy_amount": "30060.20"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 2.4
+  },
+  "У кого вигідніше купувати паперові пакети для хліба, якщо рахувати, скільки ми реально платимо?": {
+    "question": "У кого вигідніше купувати паперові пакети для хліба, якщо рахувати, скільки ми реально платимо?",
+    "language": "uk",
+    "route": "data",
+    "answer": "Вигідніше купувати у ФОП «Пак-Майстер», оскільки ефективна ціна за одиницю становить 1.55 UAH (без ПДВ). У ТОВ «Пекар-Сервіс» ефективна ціна вища і становить 1.62 UAH (з ПДВ).",
+    "sources": [],
+    "sql": "SELECT i.supplier_code, i.supplier_name, l.vat_payer, l.vat_rate, sum(i.amount * (1 + COALESCE(l.vat_rate, p.vat_rate, 20.0) / 100.0)) AS total_paid, sum(i.qty) AS total_qty, sum(i.amount * (1 + COALESCE(l.vat_rate, p.vat_rate, 20.0) / 100.0)) / NULLIF(sum(i.qty), 0) AS effective_price_per_unit FROM agent.invoice_lines i JOIN agent.suppliers s ON i.supplier_code = s.supplier_code LEFT JOIN agent.products p ON i.product_code = p.product_code LEFT JOIN LATERAL (SELECT CASE WHEN s.vat_payer THEN i.vat_rate ELSE 0 END AS vat_rate, s.vat_payer) l ON true WHERE i.product_code = 'BAG-BREAD' AND i.kind = 'goods' GROUP BY i.supplier_code, i.supplier_name, l.vat_payer, l.vat_rate ORDER BY effective_price_per_unit ASC",
+    "rows": [
+      {
+        "supplier_code": "PM",
+        "supplier_name": "ФОП «Пак-Майстер»",
+        "vat_payer": false,
+        "vat_rate": "0",
+        "total_paid": "30070.00",
+        "total_qty": "19400.00",
+        "effective_price_per_unit": "1.55"
+      },
+      {
+        "supplier_code": "PS",
+        "supplier_name": "ТОВ «Пекар-Сервіс»",
+        "vat_payer": true,
+        "vat_rate": "20.00",
+        "total_paid": "229473.00",
+        "total_qty": "141650.00",
+        "effective_price_per_unit": "1.62"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 4.1
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "What is the current payment term in the agreement with Golden Mill?": {
+    "question": "What is the current payment term in the agreement with Golden Mill?",
+    "language": "en",
+    "route": "contracts",
+    "answer": "The Buyer shall pay for each delivery within 10 business days of the delivery date.",
+    "sources": [
+      {
+        "kind": "clause",
+        "ref": "GM-12/2025 v2 cl.3.1"
+      }
+    ],
+    "sql": null,
+    "rows": [],
+    "hits": [
+      {
+        "supplier_code": "GM",
+        "contract_number": "GM-12/2025",
+        "version": 2,
+        "clause_no": "3.1",
+        "body": "The Buyer shall pay for each delivery within 10 business days of the delivery date.",
+        "ref": "GM-12/2025 v2 cl.3.1"
+      },
+      {
+        "supplier_code": "GM",
+        "contract_number": "GM-12/2025",
+        "version": 2,
+        "clause_no": "3.2",
+        "body": "Payment is made against an invoice signed by authorised representatives of the Parties.",
+        "ref": "GM-12/2025 v2 cl.3.2"
+      },
+      {
+        "supplier_code": "GM",
+        "contract_number": "GM-12/2025",
+        "version": 2,
+        "clause_no": "1.1",
+        "body": "The Supplier shall supply, and the Buyer shall accept and pay for, goods in accordance with the Price Schedule (Schedule 1), which forms an integral part of this Agreement.",
+        "ref": "GM-12/2025 v2 cl.1.1"
+      },
+      {
+        "supplier_code": "GM",
+        "contract_number": "GM-12/2025",
+        "version": 2,
+        "clause_no": "4.2",
+        "body": "Delivery is at the Supplier's expense.",
+        "ref": "GM-12/2025 v2 cl.4.2"
+      }
+    ],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 3.8
+  },
+  "Can Harbour Sweet raise prices without our consent?": {
+    "question": "Can Harbour Sweet raise prices without our consent?",
+    "language": "en",
+    "route": "contracts",
+    "answer": "The Supplier may change prices by notifying the Buyer in writing no later than 10 calendar days before the date of the change, as stated in HS-31/2025 v2 cl.2.2.",
+    "sources": [
+      {
+        "kind": "clause",
+        "ref": "HS-31/2025 v2 cl.2.2"
+      }
+    ],
+    "sql": null,
+    "rows": [],
+    "hits": [
+      {
+        "supplier_code": "HS",
+        "contract_number": "HS-31/2025",
+        "version": 2,
+        "clause_no": "2.2",
+        "body": "The Supplier may change prices by notifying the Buyer in writing no later than 10 calendar days before the date of the change.",
+        "ref": "HS-31/2025 v2 cl.2.2"
+      },
+      {
+        "supplier_code": "HS",
+        "contract_number": "HS-31/2025",
+        "version": 2,
+        "clause_no": "2.1",
+        "body": "Prices in the Price Schedule exclude VAT. VAT is charged in addition at the rate applicable to each item.",
+        "ref": "HS-31/2025 v2 cl.2.1"
+      },
+      {
+        "supplier_code": "HS",
+        "contract_number": "HS-31/2025",
+        "version": 2,
+        "clause_no": "8.1",
+        "body": "This Agreement is valid until 31/12/2026. Amendments to the Agreement are made by a new version signed by the Parties.",
+        "ref": "HS-31/2025 v2 cl.8.1"
+      },
+      {
+        "supplier_code": "HS",
+        "contract_number": "HS-31/2025",
+        "version": 2,
+        "clause_no": "1.1",
+        "body": "The Supplier shall supply, and the Buyer shall accept and pay for, goods in accordance with the Price Schedule (Schedule 1), which forms an integral part of this Agreement.",
+        "ref": "HS-31/2025 v2 cl.1.1"
+      }
+    ],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 2.6
+  },
+  "How much money is in question because of discrepancies with the agreements?": {
+    "question": "How much money is in question because of discrepancies with the agreements?",
+    "language": "en",
+    "route": "data",
+    "answer": "The amount in question because of discrepancies with the agreements is 860.30 EUR (VAT status not specified in the query results).",
+    "sources": [],
+    "sql": "SELECT sum(overpayment) AS total_overpayment FROM agent.findings",
+    "rows": [
+      {
+        "total_overpayment": "860.30"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 48.7
+  },
+  "Where is it cheaper to buy paper bread bags, counting what we actually pay?": {
+    "question": "Where is it cheaper to buy paper bread bags, counting what we actually pay?",
+    "language": "en",
+    "route": "data",
+    "answer": "It is cheaper to buy paper bread bags from Kestrel Packaging with an effective unit price of 0.08 EUR.",
+    "sources": [
+      {
+        "kind": "data",
+        "ref": "KP"
+      }
+    ],
+    "sql": "SELECT i.supplier_code, sup.supplier_name, i.product_code, i.product_name, i.unit, ROUND(AVG(i.price * (CASE WHEN sup.vat_payer THEN (1 + i.vat_rate / 100.0) ELSE 1.0 END)), 2) AS effective_unit_price FROM agent.invoice_lines i JOIN agent.suppliers sup ON i.supplier_code = sup.supplier_code WHERE i.product_code = 'BAG-BREAD' AND i.kind = 'goods' GROUP BY i.supplier_code, sup.supplier_name, i.product_code, i.product_name, i.unit ORDER BY effective_unit_price ASC",
+    "rows": [
+      {
+        "supplier_code": "KP",
+        "supplier_name": "Kestrel Packaging",
+        "product_code": "BAG-BREAD",
+        "product_name": "Paper bread bag",
+        "unit": "each",
+        "effective_unit_price": "0.08"
+      },
+      {
+        "supplier_code": "BS",
+        "supplier_name": "Bakers' Supply Co. Ltd",
+        "product_code": "BAG-BREAD",
+        "product_name": "Paper bread bag",
+        "unit": "each",
+        "effective_unit_price": "0.09"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 4.1
+  },
+  "What VAT rate do we pay on butter croissants, and on butter?": {
+    "question": "What VAT rate do we pay on butter croissants, and on butter?",
+    "language": "en",
+    "route": "data",
+    "answer": "The VAT rate is 13.50% on butter croissants and 0.00% on unsalted butter 82%.",
+    "sources": [
+      {
+        "kind": "data",
+        "ref": "CROISSANT"
+      },
+      {
+        "kind": "data",
+        "ref": "BUTTER"
+      }
+    ],
+    "sql": "SELECT product_code, product_name, vat_rate FROM agent.products WHERE product_code IN ('CROISSANT', 'BUTTER')",
+    "rows": [
+      {
+        "product_code": "BUTTER",
+        "product_name": "Unsalted butter 82%",
+        "vat_rate": "0.00"
+      },
+      {
+        "product_code": "CROISSANT",
+        "product_name": "Butter croissant, frozen, box of 60",
+        "vat_rate": "13.50"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 3.7
+  },
+  "Which supplier is not registered for VAT?": {
+    "question": "Which supplier is not registered for VAT?",
+    "language": "en",
+    "route": "data",
+    "answer": "Kestrel Packaging is not registered for VAT.",
+    "sources": [
+      {
+        "kind": "data",
+        "ref": "Kestrel Packaging"
+      }
+    ],
+    "sql": "SELECT supplier_code, supplier_name FROM agent.suppliers WHERE vat_payer = false",
+    "rows": [
+      {
+        "supplier_code": "KP",
+        "supplier_name": "Kestrel Packaging"
+      }
+    ],
+    "hits": [],
+    "grounded": true,
+    "unverified_numbers": [],
+    "seconds": 2.9
+  }
+}

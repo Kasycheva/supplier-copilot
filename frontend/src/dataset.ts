@@ -14,7 +14,13 @@ function read(): string | null {
   }
 }
 
-let current = read()
+// Посилання на конкретний набір: https://…/?dataset=en (зручно показати колезі або зробити знімок екрана)
+function fromAddress(): string | null {
+  const code = new URLSearchParams(window.location.search).get('dataset')
+  return code !== null && /^[a-z][a-z0-9_-]{1,15}$/.test(code) ? code : null
+}
+
+let current = fromAddress() ?? read()
 
 export const getDataset = () => current
 

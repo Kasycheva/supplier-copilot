@@ -2,14 +2,18 @@
 
 uv run python -X utf8 -m supplier_copilot.agent ask "Хто не є платником ПДВ?"
 uv run python -X utf8 -m supplier_copilot.agent eval ua        # еталонні запитання (≈ 5 хвилин через ліміти)
+uv run python -X utf8 -m supplier_copilot.agent snapshot ua    # готові відповіді на приклади для публічної версії
 """
 
 from __future__ import annotations
 
 import argparse
+import json
+import time
 
 import yaml
 
+from supplier_copilot.agent import canned
 from supplier_copilot.agent.service import ask
 from supplier_copilot.config import DATA_ROOT, Settings
 from supplier_copilot.contracts.compare import _numbers
@@ -59,6 +63,40 @@ def evaluate(scope: Scope) -> None:
     print(f"\nправильно: {passed}/{len(questions)}, усі числа підтверджено даними: {grounded}/{len(questions)}")
 
 
+def snapshot(scope: Scope, attempts: int = 4, pause_s: float = 45) -> None:
+    """Ставить приклади запитань, перевіряє відповіді за еталоном і зберігає лише правильні й підтверджені даними.
+
+    Безкоштовний ключ іноді дає 429/503, а модель — неточну відповідь: кожне запитання пробується кілька разів
+    з паузою. Уже збережені відповіді не перезаписуються й не втрачаються.
+    """
+    questions = yaml.safe_load((DATA_ROOT / scope.dataset / "questions.yaml").read_text(encoding="utf-8"))["questions"]
+    file = canned.path(scope.dataset)
+    saved: dict[str, dict] = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    for q in (q for q in questions if q.get("example")):
+        if q["question"] in saved:
+            print(f"{q['id']} ✓ уже збережено")
+            continue
+        for attempt in range(1, attempts + 1):
+            try:
+                reply = ask(q["question"], scope)
+            except Exception as e:  # ліміт моделі, мережа
+                print(f"{q['id']} спроба {attempt}: помилка {type(e).__name__}")
+                time.sleep(pause_s)
+                continue
+            problems = check(q, reply, scope)
+            if problems or not reply.grounded:
+                print(f"{q['id']} спроба {attempt}: {'; '.join(problems) or 'числа не підтверджено даними'}")
+                continue
+            saved[q["question"]] = reply.model_dump()
+            print(f"{q['id']} ✓ збережено")
+            break
+        else:
+            print(f"{q['id']} ✗ не збережено")
+    file.write_text(json.dumps(saved, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    total = sum(1 for q in questions if q.get("example"))
+    print(f"\nготових відповідей: {len(saved)} з {total} → {file}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Агент")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -67,6 +105,8 @@ def main() -> None:
     p_ask.add_argument("--dataset", help="набір у data/; за замовчуванням DATASET з .env")
     p_eval = sub.add_parser("eval")
     p_eval.add_argument("dataset", nargs="?")
+    p_snap = sub.add_parser("snapshot")
+    p_snap.add_argument("dataset", nargs="?")
     args = parser.parse_args()
     scope = Scope.of(Settings(), args.dataset)
     if args.command == "ask":
@@ -77,6 +117,8 @@ def main() -> None:
             print(f"\nSQL: {reply.sql}")
         for s in reply.sources:
             print(f"джерело: {s['kind']} {s['ref']}")
+    elif args.command == "snapshot":
+        snapshot(scope)
     else:
         evaluate(scope)
 
