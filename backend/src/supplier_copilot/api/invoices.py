@@ -21,9 +21,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from supplier_copilot import limits
-from supplier_copilot.api.agent import _client_ip
-from supplier_copilot.api.deps import ScopeDep, connect
+from supplier_copilot.api.deps import ScopeDep, connect, enforce_limit
 from supplier_copilot.config import DATA_ROOT
 from supplier_copilot.invoices import browse
 from supplier_copilot.invoices import repository as repo
@@ -148,9 +146,7 @@ def demo_run(body: DemoRun, request: Request, scope: ScopeDep) -> dict:
     if sample is None:
         raise HTTPException(404, "Такого прикладу немає")
     if sample["kind"] == "photo":  # фото розпізнає модель — рахуємо в ліміт запитань
-        allowed, _ = limits.take(limits.client_key(_client_ip(request), settings), settings)
-        if not allowed:
-            raise HTTPException(429, "Ліміт запитів на годину вичерпано. Спробуйте пізніше.")
+        enforce_limit(request, settings)
     with connect(scope, autocommit=True) as conn:
         graph = build_graph(deps_for(scope, conn), checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": f"demo-{uuid.uuid4()}"}}

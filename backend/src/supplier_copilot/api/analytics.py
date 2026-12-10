@@ -12,6 +12,7 @@ GET /api/documents/{id}                     — сам документ (PDF/ф�
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Response
@@ -81,7 +82,8 @@ def document(document_id: int, scope: ScopeDep) -> Response:
         ).fetchone()
     if row is None or row[0] is None:
         raise HTTPException(404, "Документ не знайдено")
-    name = row[2].rsplit("/", 1)[-1]
+    # Ім'я файлу потрапляє в заголовок: лишаємо лише безпечні символи
+    name = re.sub(r"[^\w.\- ]", "_", row[2].rsplit("/", 1)[-1])
     return Response(
         content=bytes(row[0]),
         media_type=row[1] or "application/octet-stream",

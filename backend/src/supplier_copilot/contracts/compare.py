@@ -360,8 +360,19 @@ def latest_versions(conn: psycopg.Connection, supplier_code: str) -> tuple[int, 
     return rows[1][0], rows[0][0]
 
 
-def compare(conn: psycopg.Connection, scope: Scope, supplier_code: str, refresh: bool = False) -> dict:
-    """Порівняння двох останніх редакцій. Збережений результат береться з бази, якщо refresh=False."""
+def compare(
+    conn: psycopg.Connection,
+    scope: Scope,
+    supplier_code: str,
+    refresh: bool = False,
+    compute: bool = True,
+    on_compute=None,
+) -> dict:
+    """Порівняння двох останніх редакцій. Збережений результат береться з бази, якщо refresh=False.
+
+    compute=False: нового порівняння не робимо (кидає LookupError, якщо готового немає) — для публічної версії.
+    on_compute викликається перед зверненням до моделі (перевірка ліміту запитів).
+    """
     old_id, new_id = latest_versions(conn, supplier_code)
     if not refresh:
         row = conn.execute(
@@ -370,6 +381,10 @@ def compare(conn: psycopg.Connection, scope: Scope, supplier_code: str, refresh:
         ).fetchone()
         if row:
             return row[0]
+    if not compute:
+        raise LookupError(supplier_code)
+    if on_compute:
+        on_compute()
     return build_compare_graph(conn, scope).invoke({"old_id": old_id, "new_id": new_id})["result"]
 
 

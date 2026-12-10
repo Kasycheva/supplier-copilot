@@ -1,0 +1,12 @@
+# Що не вантажити на Vercel під час розгортання з комп'ютера
+**/.env
+**/.env.*
+!**/.env.example
+.git
+**/node_modules
+**/.venv
+**/__pycache__
+CLAUDE.local.md
+docs/screenshots
+backend/tests
+frontend/src/test

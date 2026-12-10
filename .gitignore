@@ -36,3 +36,17 @@ data/tmp/
 
 # Особисті правила роботи з асистентом (не частина проєкту)
 CLAUDE.local.md
+
+# Додаткові страховки: ключі, сертифікати, сесії, локальні налаштування сервісів
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+*.session
+*.session-journal
+credentials*.json
+service-account*.json
+.vercel/
+.env*.local
+.netrc

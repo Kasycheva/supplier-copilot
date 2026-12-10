@@ -6,10 +6,9 @@ import yaml
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from supplier_copilot import limits
 from supplier_copilot.agent.canned import canned_reply
 from supplier_copilot.agent.service import AgentReply, ask
-from supplier_copilot.api.deps import ScopeDep
+from supplier_copilot.api.deps import ScopeDep, enforce_limit
 from supplier_copilot.config import DATA_ROOT
 from supplier_copilot.scope import DatabaseNotConfigured
 
@@ -28,23 +27,13 @@ def examples(scope: ScopeDep) -> list[str]:
     return [q["question"] for q in questions if q.get("example")]
 
 
-def _client_ip(request: Request) -> str:
-    # За проксі (Vercel) справжня адреса — перша в X-Forwarded-For
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
-
-
 @router.post("/ask")
 def ask_agent(body: Question, request: Request, scope: ScopeDep) -> AgentReply:
     settings = scope.settings
     # Публічна версія: приклад із інтерфейсу отримує готову перевірену відповідь без виклику моделі й без ліміту
     if settings.environment == "demo" and (ready := canned_reply(scope.dataset, body.question)):
         return ready
-    allowed, _remaining = limits.take(limits.client_key(_client_ip(request), settings), settings)
-    if not allowed:
-        raise HTTPException(429, "Ліміт запитань на годину вичерпано. Спробуйте пізніше.")
+    enforce_limit(request, settings)
     try:
         return ask(body.question, scope)
     except DatabaseNotConfigured as e:
