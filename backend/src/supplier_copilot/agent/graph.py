@@ -230,6 +230,11 @@ def build_agent_graph(agent_conn: psycopg.Connection, app_conn: psycopg.Connecti
         if rows:
             note = f" (first {MAX_ROWS} rows; more exist)" if state.get("truncated") else ""
             facts.append(f"Query results{note}:\n{json.dumps(rows, ensure_ascii=False)}")
+            if state.get("sql"):  # рядки задовольняють умови WHERE, навіть якщо цих колонок у результаті немає
+                facts.append(
+                    "SQL that produced these results (every returned row satisfies its WHERE conditions, "
+                    f"even when the filtered columns are not shown):\n{state['sql']}"
+                )
         if hits:
             facts.append(
                 "Contract clauses:\n"
@@ -269,7 +274,9 @@ def build_agent_graph(agent_conn: psycopg.Connection, app_conn: psycopg.Connecti
         a.sources = kept
         # Числа відповіді мають бути у фактах: результатах запиту, пунктах договорів (разом з їхніми реквізитами:
         # номер договору, редакція, пункт, дати) або в самому запитанні
-        facts_text = " ".join([row_text, json.dumps(hits, ensure_ascii=False), state["question"]])
+        facts_text = " ".join(
+            [row_text, json.dumps(hits, ensure_ascii=False), state["question"], state.get("sql") or ""]
+        )
         facts_numbers = _numbers(facts_text, scope.lang)
         unverified = sorted(n for n in _numbers(a.text, scope.lang) - facts_numbers if len(n) > 1)
         return {"answer": a.model_dump(), "grounded": not unverified, "unverified_numbers": unverified}

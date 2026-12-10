@@ -99,3 +99,39 @@ def test_query_money_is_rounded_before_model_sees_it():
     assert _json_default(Decimal("1104.1666666666666667")) == "1104.17"
     assert _json_default(Decimal("23.4")) == "23.4"
     assert _json_default(Decimal("0.053333")) == "0.0533"
+
+
+@pytest.mark.parametrize("dataset", ["ua", "en"])
+def test_every_example_has_a_ready_answer(dataset):
+    """Кожен приклад з інтерфейсу має готову перевірену відповідь для публічної версії."""
+    import yaml
+
+    from supplier_copilot.agent.canned import canned_reply
+    from supplier_copilot.config import DATA_ROOT
+
+    questions = yaml.safe_load((DATA_ROOT / dataset / "questions.yaml").read_text(encoding="utf-8"))["questions"]
+    examples = [q["question"] for q in questions if q.get("example")]
+    assert examples
+    for question in examples:
+        reply = canned_reply(dataset, question)
+        assert reply is not None and reply.grounded and reply.answer, question
+    assert canned_reply(dataset, "  " + examples[0].upper() + " ") is not None  # регістр і пробіли не важливі
+    assert canned_reply(dataset, "Зовсім інше запитання") is None
+
+
+def test_public_version_answers_examples_without_model_and_limit():
+    """environment=demo: приклад відповідає з готових (без бази, моделі й ліміту запитань)."""
+    import json
+
+    from supplier_copilot.agent import canned
+
+    example = next(iter(json.loads(canned.path("ua").read_text(encoding="utf-8"))))
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        environment="demo", agent_requests_per_hour=0, database_url_agent=None, database_url_app=None
+    )
+    try:
+        response = client.post("/api/agent/ask", json={"question": example})
+    finally:
+        app.dependency_overrides.clear()
+    assert response.status_code == 200
+    assert response.json()["grounded"] is True and response.json()["answer"]

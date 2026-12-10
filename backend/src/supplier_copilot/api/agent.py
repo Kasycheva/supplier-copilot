@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from supplier_copilot import limits
+from supplier_copilot.agent.canned import canned_reply
 from supplier_copilot.agent.service import AgentReply, ask
 from supplier_copilot.api.deps import ScopeDep
 from supplier_copilot.config import DATA_ROOT
@@ -38,6 +39,9 @@ def _client_ip(request: Request) -> str:
 @router.post("/ask")
 def ask_agent(body: Question, request: Request, scope: ScopeDep) -> AgentReply:
     settings = scope.settings
+    # Публічна версія: приклад із інтерфейсу отримує готову перевірену відповідь без виклику моделі й без ліміту
+    if settings.environment == "demo" and (ready := canned_reply(scope.dataset, body.question)):
+        return ready
     allowed, _remaining = limits.take(limits.client_key(_client_ip(request), settings), settings)
     if not allowed:
         raise HTTPException(429, "Ліміт запитань на годину вичерпано. Спробуйте пізніше.")
