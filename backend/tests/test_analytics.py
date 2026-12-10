@@ -10,12 +10,12 @@ from fastapi.testclient import TestClient
 
 from supplier_copilot.analytics.reconcile import reconcile
 from supplier_copilot.api.main import app
-from supplier_copilot.company import vat_rate
-from supplier_copilot.config import Settings
+from supplier_copilot.config import DATA_ROOT, Settings
 from supplier_copilot.contracts.extract import extract_contract
 from supplier_copilot.contracts.terms import extract_terms
 from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.db.admin import DATA_ROOT
+from supplier_copilot.lang import get_lang
+from supplier_copilot.scope import Scope
 
 settings = Settings()
 needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")
@@ -31,7 +31,8 @@ client = TestClient(app)
 def test_terms_are_extracted_from_clauses(path: Path):
     ds = load_dataset(DATA_ROOT / "ua")
     expected = ds.supplier(path.stem.split("-")[0]).terms(int(path.stem[-1]))
-    terms = extract_terms([c.model_dump() for c in extract_contract(path.read_bytes()).clauses])
+    L = get_lang("uk")
+    terms = extract_terms([c.model_dump() for c in extract_contract(path.read_bytes(), L).clauses], L)
     assert terms.payment_days == expected.payment_days
     assert terms.delivery_free_from == expected.delivery_free_from
     assert terms.delivery_always_free == (expected.delivery_free_from is None)
@@ -47,11 +48,16 @@ def test_terms_are_extracted_from_clauses(path: Path):
 @needs_db
 def test_reconciliation_matches_reference_exactly():
     """Усі закладені розбіжності знайдено, кожна сума переплати збігається до копійки, зайвих немає."""
-    with psycopg.connect(settings.database_url_app.get_secret_value(), autocommit=True) as conn:
-        findings = reconcile(conn, vat_rate(settings.dataset))
+    with Scope.of(settings, "ua").connect("app", autocommit=True) as conn:
+        findings = reconcile(conn, Scope.of(settings, "ua"))
         invoice_numbers = dict(conn.execute("SELECT id, number FROM core.invoices").fetchall())
     expected = json.loads((GENERATED / "expected" / "discrepancies.json").read_text(encoding="utf-8"))
-    ours = sorted((f.kind, invoice_numbers[f.invoice_id], f.overpayment) for f in findings)
+    # Одна розбіжність може займати кілька рядків накладної: переплата на першому, на решті 0
+    by_case: dict[tuple[str, str], Decimal] = {}
+    for f in findings:
+        key = (f.kind, invoice_numbers[f.invoice_id])
+        by_case[key] = by_case.get(key, Decimal(0)) + f.overpayment
+    ours = sorted((kind, number, amount) for (kind, number), amount in by_case.items())
     reference = sorted((e["kind"], e["invoice_number"], Decimal(e["overpayment"])) for e in expected)
     assert ours == reference
     assert sum(f.overpayment for f in findings) == EXPECTED_TOTAL

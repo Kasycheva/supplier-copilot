@@ -1,6 +1,7 @@
 // Запити до бекенду (FastAPI) і типи відповідей. Ключі моделі та бази сюди ніколи не потрапляють —
 // фронтенд спілкується лише з нашим API.
 import { useCallback, useEffect, useState } from 'react'
+import { getDataset } from './dataset'
 
 export class ApiError extends Error {
   status: number
@@ -11,7 +12,10 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init)
+  const dataset = getDataset()
+  const headers = new Headers(init?.headers)
+  if (dataset) headers.set('X-Dataset', dataset)
+  const response = await fetch(path, { ...init, headers })
   if (!response.ok) {
     let detail = `HTTP ${response.status}`
     try {
@@ -72,10 +76,14 @@ export type AppConfig = {
   environment: string
   allow_uploads: boolean
   contact_url: string | null
+  dataset: string
   company: string
+  language: 'uk' | 'en'
   currency: string
   currency_symbol: string
   vat_rate: string
+  vat_by_line: boolean
+  datasets: { code: string; company: string; language: 'uk' | 'en'; currency: string }[]
 }
 
 export type Catalog = {
@@ -190,6 +198,7 @@ export type InvoiceDetail = {
     qty: string
     price: string
     amount: string
+    vat_rate: string | null
     match_method: string | null
   }[]
   findings: {
@@ -269,7 +278,7 @@ export type AgentReply = {
   sources: { kind: string; ref: string }[]
   sql: string | null
   rows: Record<string, unknown>[]
-  hits: { supplier_code: string; contract_number: string; version: number; clause_no: string; body: string }[]
+  hits: { supplier_code: string; contract_number: string; version: number; clause_no: string; body: string; ref: string }[]
   grounded: boolean
   unverified_numbers: string[]
   seconds: number

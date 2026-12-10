@@ -1,7 +1,7 @@
 """API аналітики та джерел.
 
-GET /api/analytics/overview                 — перший екран: під питанням, подорожчання, договори
-GET /api/analytics/findings                 — усі розбіжності з посиланнями на документи
+GET /api/analytics/overview?location=       — перший екран (location — код об'єкта; без нього всі об'єкти)
+GET /api/analytics/findings?location=       — усі розбіжності з посиланнями на документи
 GET /api/analytics/prices/{product_code}    — ціна товару за місяцями + договірні ціни
 GET /api/analytics/price-changes?group=     — зміна цін (перший → останній місяць)
 GET /api/analytics/spend?by=location        — витрати за місяцями: location | category | supplier | group
@@ -12,40 +12,31 @@ GET /api/documents/{id}                     — сам документ (PDF/ф�
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Literal
 
-import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response
 
 from supplier_copilot.analytics import queries
-from supplier_copilot.company import vat_rate
-from supplier_copilot.config import Settings, get_settings
+from supplier_copilot.api.deps import ScopeDep, connect
 
 router = APIRouter(tags=["analytics"])
-SettingsDep = Annotated[Settings, Depends(get_settings)]
-
-
-def _connect(settings: Settings) -> psycopg.Connection:
-    if settings.database_url_app is None:
-        raise HTTPException(503, "База не налаштована")
-    return psycopg.connect(settings.database_url_app.get_secret_value())
 
 
 @router.get("/api/analytics/overview")
-def overview(settings: SettingsDep) -> dict:
-    with _connect(settings) as conn:
-        return queries.overview(conn)
+def overview(scope: ScopeDep, location: str | None = None) -> dict:
+    with connect(scope) as conn:
+        return queries.overview(conn, location.upper() if location else None)
 
 
 @router.get("/api/analytics/findings")
-def findings(settings: SettingsDep) -> list[dict]:
-    with _connect(settings) as conn:
-        return queries.findings_list(conn)
+def findings(scope: ScopeDep, location: str | None = None) -> list[dict]:
+    with connect(scope) as conn:
+        return queries.findings_list(conn, location.upper() if location else None)
 
 
 @router.get("/api/analytics/prices/{product_code}")
-def price_history(product_code: str, settings: SettingsDep) -> dict:
-    with _connect(settings) as conn:
+def price_history(product_code: str, scope: ScopeDep) -> dict:
+    with connect(scope) as conn:
         result = queries.price_history(conn, product_code.upper())
     if result["product_name"] is None:
         raise HTTPException(404, "Такого товару немає в довіднику")
@@ -53,32 +44,38 @@ def price_history(product_code: str, settings: SettingsDep) -> dict:
 
 
 @router.get("/api/analytics/price-changes")
-def price_changes(settings: SettingsDep, group: str | None = None) -> list[dict]:
-    with _connect(settings) as conn:
-        return queries.price_changes(conn, group.upper() if group else None)
+def price_changes(scope: ScopeDep, group: str | None = None, location: str | None = None) -> list[dict]:
+    with connect(scope) as conn:
+        return queries.price_changes(
+            conn, group.upper() if group else None, location=location.upper() if location else None
+        )
 
 
 @router.get("/api/analytics/spend")
-def spend(settings: SettingsDep, by: Literal["location", "category", "supplier", "group"] = "location") -> list[dict]:
-    with _connect(settings) as conn:
-        return queries.spend(conn, by)
+def spend(
+    scope: ScopeDep,
+    by: Literal["location", "category", "supplier", "group"] = "location",
+    location: str | None = None,
+) -> list[dict]:
+    with connect(scope) as conn:
+        return queries.spend(conn, by, location.upper() if location else None)
 
 
 @router.get("/api/analytics/new-items")
-def new_items(settings: SettingsDep) -> list[dict]:
-    with _connect(settings) as conn:
+def new_items(scope: ScopeDep) -> list[dict]:
+    with connect(scope) as conn:
         return queries.new_items(conn)
 
 
 @router.get("/api/analytics/suppliers/compare")
-def supplier_comparison(settings: SettingsDep) -> list[dict]:
-    with _connect(settings) as conn:
-        return queries.supplier_comparison(conn, vat_rate(settings.dataset))
+def supplier_comparison(scope: ScopeDep) -> list[dict]:
+    with connect(scope) as conn:
+        return queries.supplier_comparison(conn)
 
 
 @router.get("/api/documents/{document_id}")
-def document(document_id: int, settings: SettingsDep) -> Response:
-    with _connect(settings) as conn:
+def document(document_id: int, scope: ScopeDep) -> Response:
+    with connect(scope) as conn:
         row = conn.execute(
             "SELECT content, mime_type, file_name FROM core.documents WHERE id = %s", (document_id,)
         ).fetchone()

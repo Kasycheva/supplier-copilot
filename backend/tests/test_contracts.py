@@ -6,12 +6,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from supplier_copilot.api.main import app
-from supplier_copilot.config import Settings, get_settings
+from supplier_copilot.config import DATA_ROOT, Settings, get_settings
 from supplier_copilot.contracts.compare import Change, _numbers, verify_changes
 from supplier_copilot.contracts.extract import extract_contract
 from supplier_copilot.datagen.contracts import build_contract
 from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.db.admin import DATA_ROOT
+from supplier_copilot.lang import get_lang
 
 settings = Settings()
 needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")
@@ -25,7 +25,7 @@ def test_contract_is_read_clause_by_clause(path: Path):
     ds = load_dataset(DATA_ROOT / "ua")
     code, version = path.stem.split("-")[0], int(path.stem[-1])
     reference = build_contract(ds, ds.supplier(code), version)
-    doc = extract_contract(path.read_bytes())
+    doc = extract_contract(path.read_bytes(), get_lang("uk"))
     assert [(c.clause_no, c.body) for c in doc.clauses] == [
         (cl.number, cl.text) for s in reference.sections for cl in s.clauses
     ]
@@ -51,7 +51,7 @@ def test_invented_number_is_caught():
         summary="Строк оплати скорочено з 14 до 7 днів.",
         source="llm",
     )
-    [checked] = verify_changes([change], {"3.1": change.quote_old}, {"3.1": change.quote_new})
+    [checked] = verify_changes([change], {"3.1": change.quote_old}, {"3.1": change.quote_new}, get_lang("uk"))
     assert checked.verified is False
     assert "7" not in checked.summary
 
@@ -68,7 +68,7 @@ def test_honest_summary_passes():
         summary="Строк оплати скорочено з 14 до 10 днів.",
         source="llm",
     )
-    [checked] = verify_changes([change], {"3.1": change.quote_old}, {"3.1": change.quote_new})
+    [checked] = verify_changes([change], {"3.1": change.quote_old}, {"3.1": change.quote_new}, get_lang("uk"))
     assert checked.verified is True
 
 
@@ -82,7 +82,7 @@ def test_quote_must_match_document():
         quote_new="b",
         assessment="neutral",
     )
-    [checked] = verify_changes([change], {"3.1": "справжній текст"}, {"3.1": "b"})
+    [checked] = verify_changes([change], {"3.1": "справжній текст"}, {"3.1": "b"}, get_lang("uk"))
     assert checked.verified is False
 
 

@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -21,6 +20,7 @@ from langgraph.types import interrupt
 from pydantic import BaseModel
 
 from supplier_copilot.config import Settings
+from supplier_copilot.datagen.models import Company
 from supplier_copilot.datagen.money import money
 from supplier_copilot.invoices import repository as repo
 from supplier_copilot.invoices.extract_llm import extract_llm
@@ -28,6 +28,7 @@ from supplier_copilot.invoices.extract_pdf import NotRecognized, extract_pdf
 from supplier_copilot.invoices.normalize import Catalog, match_line, pick_with_llm
 from supplier_copilot.invoices.schemas import ExtractedInvoice, Issue, LineMatch, ReviewDecision
 from supplier_copilot.invoices.validate import check_invoice
+from supplier_copilot.lang import Lang
 
 
 class IngestState(TypedDict, total=False):
@@ -47,12 +48,13 @@ class IngestState(TypedDict, total=False):
 
 @dataclass
 class Deps:
-    """Що потрібно крокам графа: підключення до бази (роль sc_app), довідник, налаштування."""
+    """Що потрібно крокам графа: підключення до бази (роль sc_app), довідник, налаштування, клієнт."""
 
     conn: psycopg.Connection
     catalog: Catalog
     settings: Settings
-    vat_rate: Decimal  # із профілю компанії (company.yaml), а не з коду
+    company: Company  # профіль компанії (company.yaml): основна ставка ПДВ
+    lang: Lang  # мовний пакет документів клієнта
 
 
 def _dump(model: BaseModel) -> dict:
@@ -76,7 +78,7 @@ def build_graph(deps: Deps, checkpointer=None):
             content, mime, _name = repo.load_document(deps.conn, state["document_id"])
         if mime == "application/pdf":
             try:
-                return {"extracted": _dump(extract_pdf(content)), "extract_method": "pdf"}
+                return {"extracted": _dump(extract_pdf(content, deps.lang)), "extract_method": "pdf"}
             except NotRecognized:
                 pass  # незнайомий макет або скан у PDF — передаємо моделі
         invoice = _round_money(extract_llm(content, mime, deps.settings))
@@ -99,25 +101,31 @@ def build_graph(deps: Deps, checkpointer=None):
 
     def validate(state: IngestState) -> dict:
         invoice = ExtractedInvoice.model_validate(state["extracted"])
+        L = deps.lang
         issues: list[Issue] = []
         supplier = state.get("supplier_code")
         if supplier is None:
             issues.append(
-                Issue(code="unknown_supplier", message=f"Постачальника «{invoice.supplier_name}» немає в довіднику")
+                Issue(code="unknown_supplier", message=L.t("checks.unknown_supplier", name=invoice.supplier_name))
             )
         if state.get("location_code") is None:
             issues.append(
-                Issue(code="unknown_location", message=f"Не вдалося визначити об'єкт: «{invoice.delivery_to}»")
+                Issue(code="unknown_location", message=L.t("checks.unknown_location", text=invoice.delivery_to))
             )
+        product_rates = {}
         for m in (LineMatch.model_validate(x) for x in state["matches"]):
             line = next(ln for ln in invoice.lines if ln.line_no == m.line_no)
+            if m.product_code is not None:
+                p = deps.catalog.products[m.product_code]
+                if p["vat_rate"] is not None:
+                    product_rates[m.line_no] = (p["name"], p["vat_rate"])
             if line.kind == "goods" and m.product_code is None:
                 issues.append(
                     Issue(
                         code="unknown_product",
                         line_no=m.line_no,
                         severity="warning",
-                        message=f"Рядок {m.line_no}: товар «{line.written_name}» не знайдено в довіднику",
+                        message=L.t("checks.unknown_product", n=m.line_no, name=line.written_name),
                     )
                 )
         if supplier:
@@ -127,14 +135,16 @@ def build_graph(deps: Deps, checkpointer=None):
                 issues.append(
                     Issue(
                         code="duplicate_number",
-                        message=(
-                            f"Накладна {invoice.number} цього постачальника вже є в базі "
-                            f"(від {same['invoice_date']}, сума {same['total']})"
+                        message=L.t(
+                            "checks.duplicate_number",
+                            number=invoice.number,
+                            date=L.short_date(same["invoice_date"]),
+                            total=L.money(same["total"]),
                         ),
                     )
                 )
             # Арифметика й ПДВ (invoices/validate.py)
-            issues += check_invoice(invoice, vat_payer=s["vat_payer"], vat_rate=deps.vat_rate)
+            issues += check_invoice(invoice, s["vat_payer"], deps.company.vat_rate, L, product_rates)
         return {"issues": [_dump(i) for i in issues]}
 
     def review(state: IngestState) -> dict:
@@ -171,6 +181,7 @@ def build_graph(deps: Deps, checkpointer=None):
             location,
             state["document_id"],
             "confirmed",
+            deps.company.vat_rate,
         )
         return {"status": "confirmed", "invoice_id": invoice_id}
 

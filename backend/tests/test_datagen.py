@@ -9,9 +9,10 @@ import yaml
 
 from supplier_copilot.datagen.contracts import build_contract, compare_contracts
 from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.datagen.money import fmt_money, money, vat_of
+from supplier_copilot.datagen.money import money, vat_of
 from supplier_copilot.datagen.pdf import render_invoice
 from supplier_copilot.datagen.simulate import Simulator
+from supplier_copilot.lang import get_lang
 
 UA = Path(__file__).resolve().parents[2] / "data" / "ua"
 
@@ -27,8 +28,8 @@ def result(ds):
 
 
 def test_money_format():
-    assert fmt_money(Decimal("1150.5")) == "1 150,50"
-    assert fmt_money(Decimal("-325.2")) == "-325,20"
+    assert get_lang("uk").money(Decimal("1150.5")) == "1 150,50"
+    assert get_lang("uk").money(Decimal("-325.2")) == "-325,20"
     assert money("2.345") == Decimal("2.35")  # половина вгору, як у бухгалтерії
 
 
@@ -125,7 +126,7 @@ def test_invoice_pdf_is_readable(ds, result, tmp_path):
     with pdfplumber.open(path) as doc:
         text = doc.pages[0].extract_text()
     assert f"ВИДАТКОВА НАКЛАДНА № {inv.number}" in text
-    assert fmt_money(inv.total) in text
+    assert get_lang("uk").money(inv.total) in text
     for ln in inv.lines:
         assert ln.name in text
 

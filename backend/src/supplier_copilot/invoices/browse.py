@@ -82,7 +82,7 @@ def invoice_detail(conn: psycopg.Connection, invoice_id: int) -> dict | None:
         conn.execute(
             """
         SELECT l.line_no, l.kind, l.written_name, p.code AS product_code, p.name AS product_name,
-               cat.name AS category_name, l.unit, l.qty, l.price, l.amount, l.match_method
+               cat.name AS category_name, l.unit, l.qty, l.price, l.amount, l.vat_rate, l.match_method
         FROM core.invoice_lines l
         LEFT JOIN core.products p ON p.id = l.product_id
         LEFT JOIN core.product_groups g ON g.id = p.group_id

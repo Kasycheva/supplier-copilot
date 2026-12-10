@@ -1,0 +1,11 @@
+[
+  {
+    "supplier": "HS",
+    "file": "letters/HS-price-notice-2026-04-20.pdf",
+    "date": "2026-04-20",
+    "effective": "2026-05-01",
+    "product": "CHOC",
+    "new_price": "10.70",
+    "reason": "The change reflects higher purchase prices for cocoa products."
+  }
+]

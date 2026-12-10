@@ -1,0 +1,317 @@
+# Language pack: English (Ireland).
+# Document labels, supply agreement clause templates, discrepancy and check messages,
+# recogniser regular expressions. The generator and the recognisers read the same file.
+#
+# Templates: {name} is a value filled in by the code.
+# Regular expressions (parse section): {amount} is an amount, {date} a short date, {long_date} a date in words.
+
+name: English
+
+number:
+  thousands: ","
+  decimal: "."
+  with_currency: "{cur}{amount}"
+
+dates:
+  short: "%d/%m/%Y"
+  long: "{d} {month} {yyyy}"
+  months: [January, February, March, April, May, June, July, August, September, October, November, December]
+
+days:
+  rule: en                      # 1 day, 2 days
+  calendar: {one: calendar day, many: calendar days}
+  banking: {one: business day, many: business days}
+  working: {one: working day, many: working days}
+
+# ---------- shared by all documents ----------
+
+doc:
+  page: "Page {n}"
+  vat_payer: VAT registered
+  not_vat_payer: Not registered for VAT
+  registration: "Company No. {code}, {vat}"
+  iban: "IBAN {iban}"
+  contract_ref: "Supply Agreement No. {number} of {date}"
+  contract_ref_redaction: " (version of {date})"
+
+lines:
+  discount: "Volume discount {percent}% under the agreement"
+  delivery: Delivery
+  delivery_unit: service
+
+# ---------- invoice ----------
+
+invoice:
+  title: "INVOICE No. {number}"
+  date: "dated {date}"
+  supplier: "Supplier:"
+  buyer: "Buyer:"
+  delivery_to: "Deliver to:"
+  basis: "Basis:"
+  columns: ["#", "Description", "Unit", "Qty", "Unit price excl. VAT", "Amount excl. VAT"]
+  rate_column: "VAT %"          # rate column when rates differ (company.vat_by_line)
+  subtotal: "Subtotal excl. VAT:"
+  vat: "VAT {rate}%:"
+  total_with_vat: "Total incl. VAT:"
+  total_without_vat: "Total (no VAT charged):"
+  payment: "Payment due within {n} business days of delivery under the agreement."
+  sign_supplier: "For the Supplier:\n____________ / {director} /"
+  sign_receiver: "Received by:\n____________ / ______________ /"
+
+# ---------- supply agreement ----------
+
+contract:
+  title: "SUPPLY AGREEMENT No. {number}"
+  redaction: "Version of {date}, effective from {effective}"
+  city: "{city}"
+  preamble: >-
+    {supplier} (the Supplier) and {buyer} (the Buyer), acting through their authorised representatives,
+    together the Parties, have agreed as follows:
+  requisites: PARTICULARS AND SIGNATURES OF THE PARTIES
+  supplier_caps: SUPPLIER
+  buyer_caps: BUYER
+  annex: Schedule 1             # how the price schedule is referred to in findings
+  annex_title: "Schedule 1 to Supply Agreement No. {number}"
+  annex_redaction: "(version of {date})"
+  spec_title: PRICE SCHEDULE
+  spec_columns: ["#", "Description", "Unit"]
+  price_non_payer: "Price, {cur} (no VAT)"
+  price_with_vat: "Price, {cur} incl. VAT"
+  price_without_vat: "Price, {cur} excl. VAT"
+  spec_sign_supplier: "Supplier: ____________ / {director} /"
+  spec_sign_buyer: "Buyer: ____________ / {director} /"
+  location: "{name} ({address})"
+  sections:
+    subject: Subject of the agreement
+    price: Prices
+    payment: Payment
+    delivery: Delivery
+    acceptance: Acceptance of goods
+    discount: Discounts
+    liability: Liability
+    force_majeure: Force majeure
+    term: Term of the agreement
+  clauses:
+    subject.main: >-
+      The Supplier shall supply, and the Buyer shall accept and pay for, goods in accordance with the Price
+      Schedule (Schedule 1), which forms an integral part of this Agreement.
+    subject.locations: "Goods are delivered to the Buyer's sites: {locations}."
+    price.vat_non_payer: The Supplier is not registered for VAT. Prices in the Price Schedule do not include VAT and no VAT is charged.
+    price.vat_included: "Prices in the Price Schedule include VAT at {rate}%."
+    price.vat_excluded: "Prices in the Price Schedule exclude VAT. VAT at {rate}% is charged in addition."
+    price.vat_included_by_line: Prices in the Price Schedule include VAT at the rate applicable to each item.
+    price.vat_excluded_by_line: >-
+      Prices in the Price Schedule exclude VAT. VAT is charged in addition at the rate applicable to each item.
+    price.fixed: Prices are fixed for the term of this version of the Agreement.
+    price.notice: >-
+      The Supplier may change prices by notifying the Buyer in writing no later than {days}
+      before the date of the change.
+    payment.days: "The Buyer shall pay for each delivery within {days} of the delivery date."
+    payment.basis: Payment is made against an invoice signed by authorised representatives of the Parties.
+    delivery.schedule: >-
+      Goods are delivered on a schedule agreed by the Parties, by the Supplier's transport, to the Buyer's site.
+    delivery.free: Delivery is at the Supplier's expense.
+    delivery.threshold: >-
+      Delivery is free for deliveries of {cur}{free_from} excl. VAT or more. Below that amount the delivery charge
+      is {cur}{fee} excl. VAT.
+    delivery.min_order: "The minimum value of a single delivery is {cur}{amount} excl. VAT."
+    acceptance.quantity: >-
+      Goods are checked for quantity on delivery. Any shortfall is recorded in a discrepancy report.
+      Claims as to quantity are accepted within {days} of delivery.
+    acceptance.quality: "Claims as to quality are accepted within {days} of delivery."
+    discount.volume: >-
+      For deliveries of {min_units} units or more of goods in the "{group}" group in a single delivery, the Supplier
+      grants a discount of {percent}% on goods of that group. The discount is shown as a separate line on the invoice.
+    liability.general: >-
+      Each Party is liable for failure to perform or improper performance of its obligations in accordance with
+      the laws of Ireland.
+    liability.penalty: >-
+      For late delivery the Supplier pays a penalty of {percent}% of the value of the goods not delivered
+      for each day of delay.
+    force_majeure.a: >-
+      The Parties are released from liability for failure to perform their obligations if it results from
+      circumstances of force majeure confirmed by a competent authority.
+    force_majeure.b: >-
+      Where circumstances of force majeure, confirmed by a competent authority, occur, the Party unable to perform
+      its obligations is released from liability for such non-performance.
+    term.validity: >-
+      This Agreement is valid until {valid_to}. Amendments to the Agreement are made by a new version signed by the Parties.
+  # Change names for the version comparison reference
+  topics:
+    price.vat: VAT in prices
+    price.change: supplier price changes
+    payment.days: payment terms
+    delivery.cost: delivery charge
+    delivery.min_order: minimum delivery value
+    acceptance.quantity: quantity claims period
+    acceptance.quality: quality claims period
+    discount.volume: volume discount
+    liability.penalty: late delivery penalty
+    force_majeure.text: force majeure
+  renumbered: "section \"{title}\" renumbered"
+  price_topic: "price: {name}"
+  price_note: "price incl. VAT {old} → {new}"
+  spec_topic: "price schedule item: {name}"
+  spec_quote: "{name} — {price}"
+
+# ---------- goods discrepancy report ----------
+
+act:
+  number: "DR-{n:03d}"
+  title: "DISCREPANCY REPORT No. {number}"
+  subtitle: goods received not matching the invoice
+  date: "dated {date}"
+  location: "Site:"
+  supplier: "Supplier:"
+  invoice: "Invoice:"
+  invoice_ref: "No. {number} of {date}"
+  intro: "On checking the goods received for quantity and range, the following discrepancies were found:"
+  columns: ["#", "Description", "Unit", "Invoiced", "Received", "Difference", "Note"]
+  footer: This report is made in two copies in the presence of the Supplier's driver.
+  sign_buyer: "For the Buyer (stores):\n____________ / ______________ /"
+  sign_driver: "Supplier's driver:\n____________ / ______________ /"
+  notes:
+    short: Short on delivery
+    missing: Not delivered
+    substituted: Delivered instead of the item above (substitution)
+    not_ordered: Not ordered, returned to the driver
+
+# ---------- price change notice ----------
+
+notice:
+  outgoing: "Ref. {code}/1 of {date}"
+  addressee: "{company}\nFor the attention of {director}"
+  title: NOTICE OF PRICE CHANGE
+  body: >-
+    In accordance with clause {clause} of Supply Agreement No. {number} (version of {redaction}), we hereby
+    give notice that from {effective} the price of "{product}" will be {cur}{new_price} excl. VAT (previous
+    price {cur}{old_price} excl. VAT).
+  signature: "Director, {supplier}\n____________ / {director} /"
+
+# ---------- planted discrepancies (generator reference) ----------
+
+planted:
+  price_above_contract: ["price {cur}{contract} excl. VAT (agreement)", "price {cur}{price}"]
+  double_vat: ["agreement prices already include VAT; total payable {cur}{correct}", "VAT added on top; payable {cur}{total}"]
+  vat_non_payer: ["supplier is not registered for VAT, VAT {zero}", "VAT charged {cur}{vat}"]
+  price_early: ["until {date} version 1 prices apply", "version 2 prices applied"]
+  discount_missing: ["discount {cur}{amount} excl. VAT", "no discount"]
+  arithmetic_error: ["{qty} × {price} = {right}", "line shows {amount}"]
+  non_contract_item: ["item not in the agreement price schedule", "{name}: {qty} × {price}"]
+  delivery_fee_wrong: ["delivery free from {cur}{free_from}, value {subtotal}", "delivery charged {cur}{fee}"]
+  duplicate: ["invoice {number} already received ({file})", "the same invoice received twice"]
+  short_delivery: ["actually received {actual} ({unit})", "invoiced {invoiced} ({unit})"]
+  wrong_item: ["actually delivered: {actual}", "invoiced: {written}"]
+  not_ordered: ["goods returned to the driver (report)", "still on the invoice: {name}"]
+  vat_rate_wrong: ["VAT rate {expected}% ({product})", "invoice shows {rate}%"]
+
+# ---------- reconciliation findings ----------
+
+findings:
+  duplicate: ["invoice {number} already received", "the same invoice received twice"]
+  double_vat: ["agreement prices already include VAT", "VAT added on top of the agreement price"]
+  arithmetic_error: ["{qty} × {price} = {right}", "line shows {amount}"]
+  wrong_item: ["actually delivered: {actual}", "invoiced: {written}"]
+  not_ordered: ["goods not ordered, returned to the driver (report)", "still on the invoice: {name}"]
+  non_contract_item: ["item not in the agreement price schedule", "{name}: {qty} × {price}"]
+  short_delivery: ["actually received {actual}", "invoiced {invoiced}"]
+  price_early: ["until {date} the price is {contract} excl. VAT", "price {price} (from the next version)"]
+  price_above_contract: ["price {contract} excl. VAT (agreement)", "price {price}"]
+  discount_missing: ["discount {percent}% = {amount} excl. VAT", "no discount"]
+  delivery_always_free: delivery at the supplier's expense
+  delivery_free_from: "delivery free from {amount} excl. VAT"
+  delivery_fee_wrong: "delivery charged {amount}"
+  vat_non_payer: ["supplier is not registered for VAT", "VAT charged {vat}"]
+  vat_rate_wrong: ["VAT rate {expected}% ({product})", "invoice shows {rate}%"]
+  unexplained: ["payable under the agreement {correct}", "invoice shows {total}"]
+
+# ---------- invoice checks before saving ----------
+
+checks:
+  line_amount: "Line {n}: {qty} × {price} = {expected}, but the invoice shows {amount}"
+  subtotal: "Lines add up to {lines}, but the subtotal is {subtotal}"
+  vat_non_payer: "The supplier is not registered for VAT, but VAT of {vat} is charged"
+  vat: "VAT {rate}% of {subtotal} = {expected}, but the invoice shows {vat}"
+  vat_by_line: "VAT at the line rates = {expected}, but the invoice shows {vat}"
+  vat_rate: "Line {n}: VAT rate {rate}%, but {expected}% applies to \"{product}\""
+  total: "{subtotal} + VAT {vat} = {sum}, but the total is {total}"
+  unknown_supplier: "Supplier \"{name}\" is not in the directory"
+  unknown_location: "Could not identify the site: \"{text}\""
+  unknown_product: "Line {n}: item \"{name}\" not found in the directory"
+  duplicate_number: "Invoice {number} from this supplier is already in the database (dated {date}, total {total})"
+
+# ---------- agreement version comparison (graph) ----------
+
+compare:
+  renumbered: "Section \"{section}\" has a new number ({old} → {new}); the content is the same."
+  renumbered_topic: "section \"{section}\" renumbered"
+  vat_basis_excluded: excluding VAT (VAT charged on top)
+  vat_basis_included: including VAT
+  vat_change: >-
+    Prices in the schedule are now stated {basis}. The figures look different, but converted to prices
+    including VAT the schedule changed by {pct}%.
+  vat_keyword: VAT
+  price_label_payer: Price incl. VAT
+  price_label_non_payer: Price (supplier not VAT registered)
+  price_summary: "{label} {old} → {new} {cur} ({pct}%)."
+  vat_basis_changed: " Note: the way prices are stated (incl. / excl. VAT) has changed."
+  price_topic: "price: {name}"
+  spec_topic: "price schedule item: {name}"
+  spec_added: New item in the price schedule.
+  spec_removed: Item removed from the price schedule.
+  verbs: {added: added, removed: removed, changed: changed}
+  not_verified: "Clause {verb}; see the quotes (the model's explanation failed the number check)."
+  not_assessed: The change could not be assessed automatically; please check it manually.
+  answer_language: in English
+
+# ---------- source references in agent answers ----------
+
+refs:
+  clause: "{number} v{version} cl.{clause}"
+  clause_context: "{section}, clause {clause}"   # clause label for semantic search
+  vat: VAT
+
+# ---------- recognition (regular expressions) ----------
+
+parse:
+  page_footer: 'Page \d+'
+  invoice:
+    marker: INVOICE
+    number: 'INVOICE\s*No\.\s*(?P<number>\S+)'
+    date: 'dated\s+{long_date}'
+    supplier: '^Supplier:\s*(?P<name>.+)\n(?P<details>.+)$'
+    delivery_to: Deliver to
+    basis: Basis
+    discount_prefix: volume discount
+    subtotal: 'Subtotal excl\. VAT:'
+    vat: 'VAT\s*(?P<rate>[\d.]+)%:'
+    total_with_vat: 'Total incl\. VAT:'
+    total_without_vat: 'Total \(no VAT charged\):'
+  contract:
+    number: 'SUPPLY AGREEMENT No\. (?P<number>\S+)'
+    signed: '{long_date}'
+    supplier: '^(?P<name>.+?) \(the Supplier\)'
+    redaction: 'Version of (?P<date>{date}), effective from (?P<effective>{date})'
+    price_with_vat: incl. VAT
+    price_without_vat: excl. VAT
+  act:
+    number: 'DISCREPANCY REPORT\s*No\.\s*(?P<number>\S+)'
+    date: 'dated\s+{long_date}'
+    invoice: '^Invoice:\s*No\.\s*(?P<number>\S+)'
+    supplier: '^Supplier:\s*(?P<name>.+)$'
+    location: '^Site:\s*(?P<name>.+)$'
+  notice:
+    body: >-
+      of (?P<date>{date}).*?Supply Agreement No\. (?P<number>\S+).*?from (?P<effective>{date}) the price of
+      "(?P<product>.+?)" will be \D?(?P<price>{amount})
+    supplier: 'Director, (?P<name>.+?)\s+_'
+  terms:
+    payment_days: 'within (?P<n>\d+) business day'
+    delivery_always_free: "Delivery is at the Supplier's expense"
+    delivery_free_from: 'Delivery is free for deliveries of \D?(?P<amount>{amount})'
+    delivery_fee: 'the delivery charge is \D?(?P<amount>{amount})'
+    min_order: 'minimum value of a single delivery is \D?(?P<amount>{amount})'
+    discount: 'deliveries of (?P<units>\d+) units or more of goods in the "(?P<group>.+?)" group.*?discount of (?P<percent>[\d.]+)%'
+    price_notice: 'change prices.*?no later than (?P<n>\d+)'
+    vat_clause: 'Prices in the Price Schedule|not registered for VAT'
+    price_fixed: 'Prices are fixed'

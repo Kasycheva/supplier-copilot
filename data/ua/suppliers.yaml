@@ -21,6 +21,7 @@ suppliers:
   - code: ZO
     name: ТОВ «Зерновий Обрій»
     doc_prefix: ЗО
+    accent: [156, 110, 38]          # колір шапки документів (RGB)
     vat_payer: true
     director: І. Зерненко
     edrpou: "0000 0011"
@@ -56,6 +57,7 @@ suppliers:
   - code: VF
     name: ТОВ «Вершкова Ферма»
     doc_prefix: ВФ
+    accent: [38, 110, 156]          # колір шапки документів (RGB)
     vat_payer: true
     director: О. Молочко
     edrpou: "0000 0022"
@@ -89,6 +91,7 @@ suppliers:
   - code: CP
     name: ТОВ «Цукрова Пристань»
     doc_prefix: ЦП
+    accent: [170, 60, 90]          # колір шапки документів (RGB)
     vat_payer: true
     director: Л. Солодка
     edrpou: "0000 0033"
@@ -137,6 +140,7 @@ suppliers:
   - code: PS
     name: ТОВ «Пекар-Сервіс»
     doc_prefix: ПС
+    accent: [70, 120, 60]          # колір шапки документів (RGB)
     vat_payer: true
     director: Р. Дріжджук
     edrpou: "0000 0044"
@@ -171,6 +175,7 @@ suppliers:
   - code: PM
     name: ФОП «Пак-Майстер»
     doc_prefix: ПМ
+    accent: [120, 90, 160]          # колір шапки документів (RGB)
     vat_payer: false
     director: О. Майстренко
     edrpou: "0000000055 (РНОКПП)"
@@ -208,6 +213,7 @@ suppliers:
   - code: CZ
     name: ТОВ «Чиста Зміна»
     doc_prefix: ЧЗ
+    accent: [40, 140, 140]          # колір шапки документів (RGB)
     vat_payer: true
     director: В. Чистяк
     edrpou: "0000 0066"

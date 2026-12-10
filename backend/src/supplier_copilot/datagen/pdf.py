@@ -11,44 +11,19 @@ from fpdf.fonts import FontFace
 
 from supplier_copilot.datagen.contracts import Contract
 from supplier_copilot.datagen.models import Act, Company, Invoice, PriceNotice, Supplier
-from supplier_copilot.datagen.money import fmt_money, fmt_qty
+from supplier_copilot.datagen.money import money, vat_of
+from supplier_copilot.lang import Lang, get_lang
 
 FONTS = Path(__file__).parent / "fonts"
 GREY = (110, 110, 110)
-MONTHS = [
-    "січня",
-    "лютого",
-    "березня",
-    "квітня",
-    "травня",
-    "червня",
-    "липня",
-    "серпня",
-    "вересня",
-    "жовтня",
-    "листопада",
-    "грудня",
-]
-# Фірмовий колір кожного постачальника (для шапки документів)
-ACCENTS = {
-    "ZO": (156, 110, 38),
-    "VF": (38, 110, 156),
-    "CP": (170, 60, 90),
-    "PS": (70, 120, 60),
-    "PM": (120, 90, 160),
-    "CZ": (40, 140, 140),
-}
-
-
-def long_date(d: date) -> str:
-    return f"{d.day:02d} {MONTHS[d.month - 1]} {d.year} р."
 
 
 class DocPDF(FPDF):
     """Спільна основа: шрифт із кирилицею, номер сторінки внизу, фіксована дата файлу."""
 
-    def __init__(self, doc_date: date):
+    def __init__(self, doc_date: date, lang: Lang):
         super().__init__(format="A4")
+        self.pack = lang  # не «lang»: це ім'я вже зайняте в FPDF (мова документа)
         self.add_font("noto", style="", fname=FONTS / "NotoSans-Regular.ttf")
         self.add_font("noto", style="b", fname=FONTS / "NotoSans-Bold.ttf")
         # Однакова дата всередині файлу → однаковий файл під час повторної генерації
@@ -61,7 +36,7 @@ class DocPDF(FPDF):
         self.set_y(-12)
         self.set_font("noto", size=7)
         self.set_text_color(*GREY)
-        self.cell(0, 5, f"стор. {self.page_no()}", align="C")
+        self.cell(0, 5, self.pack.t("doc.page", n=self.page_no()), align="C")
         self.set_text_color(0, 0, 0)
 
     def accent_bar(self, color: tuple[int, int, int], left: str, right: str) -> None:
@@ -100,20 +75,28 @@ class DocPDF(FPDF):
         self.multi_cell(85, 5, right)
 
 
-def _supplier_lines(s: Supplier) -> list[str]:
-    vat = "Платник ПДВ" if s.vat_payer else "Не є платником ПДВ"
-    return [s.name, f"ЄДРПОУ {s.edrpou}, {vat}", f"IBAN {s.iban}", s.address]
+def _supplier_lines(s: Supplier, L: Lang) -> list[str]:
+    vat = L.t("doc.vat_payer") if s.vat_payer else L.t("doc.not_vat_payer")
+    return [s.name, L.t("doc.registration", code=s.edrpou, vat=vat), L.t("doc.iban", iban=s.iban), s.address]
 
 
-def _buyer_lines(c: Company) -> list[str]:
-    return [c.name, f"ЄДРПОУ {c.edrpou}, Платник ПДВ", f"IBAN {c.iban}"]
+def _buyer_lines(c: Company, L: Lang) -> list[str]:
+    return [c.name, L.t("doc.registration", code=c.edrpou, vat=L.t("doc.vat_payer")), L.t("doc.iban", iban=c.iban)]
 
 
-def _contract_ref(s: Supplier, version: int) -> str:
-    ref = f"Договір поставки № {s.contract.number} від {s.contract.date_v1:%d.%m.%Y}"
+def _contract_ref(s: Supplier, version: int, L: Lang) -> str:
+    ref = L.t("doc.contract_ref", number=s.contract.number, date=L.short_date(s.contract.date_v1))
     if version == 2:
-        ref += f" (редакція від {s.contract.date_v2:%d.%m.%Y})"
+        ref += L.t("doc.contract_ref_redaction", date=L.short_date(s.contract.date_v2))
     return ref
+
+
+def vat_breakdown(lines: list) -> dict[Decimal, Decimal]:
+    """База оподаткування за кожною ставкою: {ставка: сума рядків без ПДВ}."""
+    bases: dict[Decimal, Decimal] = {}
+    for ln in lines:
+        bases[ln.vat_rate] = bases.get(ln.vat_rate, Decimal(0)) + ln.amount
+    return dict(sorted(bases.items()))
 
 
 # ---------- видаткова накладна ----------
@@ -127,65 +110,70 @@ def render_invoice(
     location_address: str,
     path: Path,
 ) -> None:
+    L = get_lang(company.language)
     # Повторно надіслана накладна — той самий документ, але інший файл (вивантажений пізніше)
     created = inv.date + timedelta(days=7) if inv.duplicate_of else inv.date
-    pdf = DocPDF(created)
-    pdf.accent_bar(ACCENTS.get(s.code, (80, 80, 80)), s.name, "")
-    pdf.text_line(f"ВИДАТКОВА НАКЛАДНА № {inv.number}", size=14, bold=True, align="C", h=7)
-    pdf.text_line(f"від {long_date(inv.date)}", size=10, align="C")
+    pdf = DocPDF(created, L)
+    pdf.accent_bar(s.accent, s.name, "")
+    pdf.text_line(L.t("invoice.title", number=inv.number), size=14, bold=True, align="C", h=7)
+    pdf.text_line(L.t("invoice.date", date=L.long_date(inv.date)), size=10, align="C")
     pdf.ln(4)
-    pdf.party("Постачальник:", _supplier_lines(s))
-    pdf.party("Покупець:", _buyer_lines(company))
-    pdf.party("Доставка:", [f"{location_name}, {location_address}"])
-    pdf.party("Підстава:", [_contract_ref(s, inv.contract_version)])
+    pdf.party(L.t("invoice.supplier"), _supplier_lines(s, L))
+    pdf.party(L.t("invoice.buyer"), _buyer_lines(company, L))
+    pdf.party(L.t("invoice.delivery_to"), [f"{location_name}, {location_address}"])
+    pdf.party(L.t("invoice.basis"), [_contract_ref(s, inv.contract_version, L)])
     pdf.ln(2)
+
+    # Різні ставки ПДВ (наприклад, Ірландія): колонка ставки в кожному рядку
+    by_line = company.vat_by_line and inv.vat_shown
+    columns = list(L.raw("invoice.columns"))
+    widths: tuple[float, ...] = (7, 70, 14, 14, 20, 22)
+    align = ("CENTER", "LEFT", "CENTER", "RIGHT", "RIGHT", "RIGHT")
+    if by_line:
+        columns.insert(5, L.t("invoice.rate_column"))
+        widths = (7, 62, 13, 13, 19, 11, 22)
+        align = ("CENTER", "LEFT", "CENTER", "RIGHT", "RIGHT", "RIGHT", "RIGHT")
 
     pdf.set_font("noto", size=8.5)
     pdf.set_draw_color(150, 150, 150)
     heading = FontFace(emphasis="BOLD", fill_color=(235, 235, 235))
-    with pdf.table(
-        col_widths=(7, 70, 14, 14, 20, 22),
-        text_align=("CENTER", "LEFT", "CENTER", "RIGHT", "RIGHT", "RIGHT"),
-        headings_style=heading,
-        line_height=5.5,
-    ) as table:
+    with pdf.table(col_widths=widths, text_align=align, headings_style=heading, line_height=5.5) as table:
         row = table.row()
-        for h in ("№", "Найменування товару", "Од.", "Кількість", "Ціна без ПДВ", "Сума без ПДВ"):
+        for h in columns:
             row.cell(h)
         for n, ln in enumerate(inv.lines, start=1):
             row = table.row()
-            qty = "" if ln.kind == "discount" else fmt_qty(ln.qty)
-            price = "" if ln.kind == "discount" else fmt_money(ln.price)
-            for value in (str(n), ln.name, ln.unit, qty, price, fmt_money(ln.amount)):
+            qty = "" if ln.kind == "discount" else L.qty(ln.qty)
+            price = "" if ln.kind == "discount" else L.money(ln.price)
+            values = [str(n), ln.name, ln.unit, qty, price, L.money(ln.amount)]
+            if by_line:
+                values.insert(5, L.rate(ln.vat_rate))
+            for value in values:
                 row.cell(value)
 
     pdf.ln(3)
     cur = company.currency_symbol
     if inv.vat_shown:
-        totals = [
-            ("Разом без ПДВ:", inv.subtotal),
-            (f"ПДВ {fmt_qty(company.vat_rate)}%:", inv.vat),
-            ("Всього з ПДВ:", inv.total),
-        ]
+        totals = [(L.t("invoice.subtotal"), inv.subtotal, False)]
+        if by_line:
+            for rate, base in vat_breakdown(inv.lines).items():
+                totals.append((L.t("invoice.vat", rate=L.rate(rate)), vat_of(money(base), rate), False))
+        else:
+            totals.append((L.t("invoice.vat", rate=L.rate(company.vat_rate)), inv.vat, False))
+        totals.append((L.t("invoice.total_with_vat"), inv.total, True))
     else:
-        totals = [("Всього (без ПДВ):", inv.total)]
-    for label, value in totals:
-        pdf.set_font("noto", style="b" if label.startswith("Всього") else "", size=9.5)
+        totals = [(L.t("invoice.total_without_vat"), inv.total, True)]
+    for label, value, bold in totals:
+        pdf.set_font("noto", style="b" if bold else "", size=9.5)
         pdf.cell(150, 6, label, align="R")
-        pdf.cell(0, 6, f"{fmt_money(value)} {cur}", align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(0, 6, L.cur(value, cur), align="R", new_x="LMARGIN", new_y="NEXT")
 
     terms = s.terms(inv.contract_version)
     pdf.ln(2)
     pdf.set_text_color(*GREY)
-    pdf.text_line(
-        f"Оплата протягом {terms.payment_days} банківських днів з дати поставки згідно з договором.",
-        size=8,
-    )
+    pdf.text_line(L.t("invoice.payment", n=terms.payment_days), size=8)
     pdf.set_text_color(0, 0, 0)
-    pdf.signatures(
-        f"Від постачальника:\n____________ / {s.director} /",
-        "Отримав(ла):\n____________ / ______________ /",
-    )
+    pdf.signatures(L.t("invoice.sign_supplier", director=s.director), L.t("invoice.sign_receiver"))
     pdf.output(str(path))
 
 
@@ -193,27 +181,28 @@ def render_invoice(
 
 
 def render_contract(contract: Contract, company: Company, path: Path) -> None:
+    L = get_lang(company.language)
     s = contract.supplier
     doc_date = s.contract.date_v2 if contract.version == 2 else s.contract.date_v1
-    pdf = DocPDF(doc_date)
-    pdf.accent_bar(ACCENTS.get(s.code, (80, 80, 80)), s.name, "")
-    pdf.text_line(f"ДОГОВІР ПОСТАВКИ № {s.contract.number}", size=14, bold=True, align="C", h=7)
+    pdf = DocPDF(doc_date, L)
+    pdf.accent_bar(s.accent, s.name, "")
+    pdf.text_line(L.t("contract.title", number=s.contract.number), size=14, bold=True, align="C", h=7)
     if contract.version == 2:
         pdf.text_line(
-            f"Редакція від {s.contract.date_v2:%d.%m.%Y}, чинна з {s.contract.effective_v2:%d.%m.%Y}",
+            L.t(
+                "contract.redaction",
+                date=L.short_date(s.contract.date_v2),
+                effective=L.short_date(s.contract.effective_v2),
+            ),
             size=9.5,
             align="C",
         )
     pdf.ln(2)
     pdf.set_font("noto", size=9.5)
-    pdf.cell(90, 6, f"м. {company.city}")
-    pdf.cell(0, 6, long_date(s.contract.date_v1), align="R", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(90, 6, L.t("contract.city", city=company.city))
+    pdf.cell(0, 6, L.long_date(s.contract.date_v1), align="R", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
-    pdf.text_line(
-        f"{s.name} (далі — Постачальник) та {company.name} (далі — Покупець), в особі уповноважених "
-        f"представників, разом — Сторони, уклали цей Договір про таке:",
-        size=9.5,
-    )
+    pdf.text_line(L.t("contract.preamble", supplier=s.name, buyer=company.name), size=9.5)
     for section in contract.sections:
         pdf.ln(2)
         pdf.text_line(f"{section.number}. {section.title.upper()}", size=10, bold=True)
@@ -223,42 +212,57 @@ def render_contract(contract: Contract, company: Company, path: Path) -> None:
     pdf.ln(3)
     if pdf.get_y() + 60 > pdf.h - pdf.b_margin:  # заголовок не відриваємо від підписів
         pdf.add_page()
-    pdf.text_line("РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН", size=10, bold=True)
+    pdf.text_line(L.t("contract.requisites"), size=10, bold=True)
     pdf.signatures(
-        "ПОСТАЧАЛЬНИК\n" + "\n".join(_supplier_lines(s)) + f"\n\n____________ / {s.director} /",
-        "ПОКУПЕЦЬ\n" + "\n".join(_buyer_lines(company)) + f"\n\n____________ / {company.director} /",
+        L.t("contract.supplier_caps") + "\n" + "\n".join(_supplier_lines(s, L)) + f"\n\n____________ / {s.director} /",
+        L.t("contract.buyer_caps")
+        + "\n"
+        + "\n".join(_buyer_lines(company, L))
+        + f"\n\n____________ / {company.director} /",
     )
 
     pdf.add_page()
-    pdf.text_line(f"Додаток 1 до Договору поставки № {s.contract.number}", size=9, align="R")
+    pdf.text_line(L.t("contract.annex_title", number=s.contract.number), size=9, align="R")
     if contract.version == 2:
-        pdf.text_line(f"(редакція від {s.contract.date_v2:%d.%m.%Y})", size=9, align="R")
+        pdf.text_line(L.t("contract.annex_redaction", date=L.short_date(s.contract.date_v2)), size=9, align="R")
     pdf.ln(2)
-    pdf.text_line("СПЕЦИФІКАЦІЯ", size=13, bold=True, align="C", h=7)
+    pdf.text_line(L.t("contract.spec_title"), size=13, bold=True, align="C", h=7)
     pdf.ln(2)
+    cur = company.currency_symbol
     if not s.vat_payer:
-        price_label = "Ціна, грн (без ПДВ)"
+        price_label = L.t("contract.price_non_payer", cur=cur)
     elif contract.terms.prices_include_vat:
-        price_label = "Ціна, грн з ПДВ"
+        price_label = L.t("contract.price_with_vat", cur=cur)
     else:
-        price_label = "Ціна, грн без ПДВ"
+        price_label = L.t("contract.price_without_vat", cur=cur)
+    by_line = company.vat_by_line and s.vat_payer
+    columns = [*L.raw("contract.spec_columns"), price_label]
+    widths: tuple[float, ...] = (8, 92, 18, 30)
+    align = ("CENTER", "LEFT", "CENTER", "RIGHT")
+    if by_line:
+        columns.insert(3, L.t("invoice.rate_column"))
+        widths = (8, 80, 16, 14, 30)
+        align = ("CENTER", "LEFT", "CENTER", "RIGHT", "RIGHT")
     pdf.set_font("noto", size=9)
     with pdf.table(
-        col_widths=(8, 92, 18, 30),
-        text_align=("CENTER", "LEFT", "CENTER", "RIGHT"),
+        col_widths=widths,
+        text_align=align,
         headings_style=FontFace(emphasis="BOLD", fill_color=(235, 235, 235)),
         line_height=6,
     ) as table:
         row = table.row()
-        for h in ("№", "Найменування товару", "Од.", price_label):
+        for h in columns:
             row.cell(h)
         for n, item in enumerate(contract.spec, start=1):
             row = table.row()
-            for value in (str(n), item.name, item.unit, fmt_money(item.price)):
+            values = [str(n), item.name, item.unit, L.money(item.price)]
+            if by_line:
+                values.insert(3, L.rate(item.vat_rate))
+            for value in values:
                 row.cell(value)
     pdf.signatures(
-        f"Постачальник: ____________ / {s.director} /",
-        f"Покупець: ____________ / {company.director} /",
+        L.t("contract.spec_sign_supplier", director=s.director),
+        L.t("contract.spec_sign_buyer", director=company.director),
     )
     pdf.output(str(path))
 
@@ -267,17 +271,18 @@ def render_contract(contract: Contract, company: Company, path: Path) -> None:
 
 
 def render_act(act: Act, s: Supplier, company: Company, location_name: str, path: Path) -> None:
-    pdf = DocPDF(act.date)
+    L = get_lang(company.language)
+    pdf = DocPDF(act.date, L)
     pdf.accent_bar((90, 90, 90), company.name, "")
-    pdf.text_line(f"АКТ № {act.number}", size=14, bold=True, align="C", h=7)
-    pdf.text_line("про розбіжності при прийманні товару", size=11, bold=True, align="C")
-    pdf.text_line(f"від {long_date(act.date)}", size=10, align="C")
+    pdf.text_line(L.t("act.title", number=act.number), size=14, bold=True, align="C", h=7)
+    pdf.text_line(L.t("act.subtitle"), size=11, bold=True, align="C")
+    pdf.text_line(L.t("act.date", date=L.long_date(act.date)), size=10, align="C")
     pdf.ln(4)
-    pdf.party("Об'єкт:", [location_name])
-    pdf.party("Постачальник:", [s.name])
-    pdf.party("Накладна:", [f"№ {act.invoice_number} від {act.date:%d.%m.%Y}"])
+    pdf.party(L.t("act.location"), [location_name])
+    pdf.party(L.t("act.supplier"), [s.name])
+    pdf.party(L.t("act.invoice"), [L.t("act.invoice_ref", number=act.invoice_number, date=L.short_date(act.date))])
     pdf.ln(2)
-    pdf.text_line("Під час приймання товару за кількістю та асортиментом виявлено такі розбіжності:", size=9.5)
+    pdf.text_line(L.t("act.intro"), size=9.5)
     pdf.ln(2)
     pdf.set_font("noto", size=8.5)
     with pdf.table(
@@ -287,15 +292,7 @@ def render_act(act: Act, s: Supplier, company: Company, location_name: str, path
         line_height=5.5,
     ) as table:
         row = table.row()
-        for h in (
-            "№",
-            "Найменування",
-            "Од.",
-            "За накладною",
-            "Фактично",
-            "Розбіжність",
-            "Примітка",
-        ):
+        for h in L.raw("act.columns"):
             row.cell(h)
         for n, ln in enumerate(act.lines, start=1):
             row = table.row()
@@ -304,18 +301,15 @@ def render_act(act: Act, s: Supplier, company: Company, location_name: str, path
                 str(n),
                 ln.name,
                 ln.unit,
-                fmt_qty(ln.invoiced_qty),
-                fmt_qty(ln.actual_qty),
-                ("+" if diff > 0 else "") + fmt_qty(diff),
+                L.qty(ln.invoiced_qty),
+                L.qty(ln.actual_qty),
+                ("+" if diff > 0 else "") + L.qty(diff),
                 ln.note,
             ):
                 row.cell(value)
     pdf.ln(3)
-    pdf.text_line("Акт складено у двох примірниках у присутності водія-експедитора Постачальника.", size=9.5)
-    pdf.signatures(
-        "Від Покупця (комірник):\n____________ / ______________ /",
-        "Водій-експедитор Постачальника:\n____________ / ______________ /",
-    )
+    pdf.text_line(L.t("act.footer"), size=9.5)
+    pdf.signatures(L.t("act.sign_buyer"), L.t("act.sign_driver"))
     pdf.output(str(path))
 
 
@@ -331,23 +325,31 @@ def render_price_notice(
     clause_number: str,
     path: Path,
 ) -> None:
-    pdf = DocPDF(notice.date)
-    pdf.accent_bar(ACCENTS.get(s.code, (80, 80, 80)), s.name, "")
-    pdf.text_line(f"Вих. № {notice.date:%m%d}/1 від {notice.date:%d.%m.%Y}", size=9)
-    pdf.text_line(f"{company.name}\nДиректору {company.director}", size=10, align="R")
+    L = get_lang(company.language)
+    pdf = DocPDF(notice.date, L)
+    pdf.accent_bar(s.accent, s.name, "")
+    pdf.text_line(L.t("notice.outgoing", code=f"{notice.date:%m%d}", date=L.short_date(notice.date)), size=9)
+    pdf.text_line(L.t("notice.addressee", company=company.name, director=company.director), size=10, align="R")
     pdf.ln(6)
-    pdf.text_line("ПОВІДОМЛЕННЯ ПРО ЗМІНУ ЦІН", size=13, bold=True, align="C", h=7)
+    pdf.text_line(L.t("notice.title"), size=13, bold=True, align="C", h=7)
     pdf.ln(4)
     pdf.text_line(
-        f"Відповідно до п. {clause_number} Договору поставки № {s.contract.number} (редакція від "
-        f"{s.contract.date_v2:%d.%m.%Y}) повідомляємо, що з {notice.effective:%d.%m.%Y} ціна на товар "
-        f"«{product_name}» становитиме {fmt_money(notice.new_price)} {company.currency_symbol} без ПДВ "
-        f"(попередня ціна {fmt_money(old_price)} {company.currency_symbol} без ПДВ).",
+        L.t(
+            "notice.body",
+            clause=clause_number,
+            number=s.contract.number,
+            redaction=L.short_date(s.contract.date_v2),
+            effective=L.short_date(notice.effective),
+            product=product_name,
+            new_price=L.money(notice.new_price),
+            old_price=L.money(old_price),
+            cur=company.currency_symbol,
+        ),
         size=10,
         h=6,
     )
     if notice.reason:
         pdf.ln(2)
         pdf.text_line(notice.reason, size=10, h=6)
-    pdf.signatures(f"Директор {s.name}\n____________ / {s.director} /", "")
+    pdf.signatures(L.t("notice.signature", supplier=s.name, director=s.director), "")
     pdf.output(str(path))

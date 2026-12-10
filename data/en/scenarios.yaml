@@ -1,0 +1,139 @@
+# Planted discrepancies. Each goes into the reference data/en/generated/expected/discrepancies.json.
+# The delivery is chosen as: supplier, site, first delivery in the date window (from..to).
+
+discrepancies:
+  - id: D01
+    kind: price_above_contract
+    title: Price above the agreement price
+    supplier: GM
+    locations: [SMI, RAT]
+    from: 2026-02-09
+    to: 2026-02-20
+    product: FLR-WH-HG
+    price: "25.40"
+
+  - id: D02
+    kind: double_vat
+    title: VAT charged twice (agreement prices already include VAT)
+    supplier: BW
+    locations: [SMI, RAT, DOC]
+    from: 2026-02-02
+    to: 2026-02-27
+
+  - id: D03
+    kind: vat_non_payer
+    title: VAT charged by a supplier not registered for VAT
+    supplier: KP
+    locations: [DOC]
+    from: 2026-03-01
+    to: 2026-03-31
+
+  - id: D04
+    kind: price_early
+    title: New price applied before it took effect
+    supplier: GM
+    locations: [SMI, DOC]
+    from: 2026-03-23
+    to: 2026-03-31
+
+  - id: D05
+    kind: discount_missing
+    title: Volume discount not given
+    supplier: GM
+    locations: [RAT, DOC]
+    product: FLR-WH-HG      # what to top the delivery up with to reach the discount threshold
+    from: 2026-05-04
+    to: 2026-05-22
+
+  - id: D06
+    kind: arithmetic_error
+    title: Arithmetic error in a line amount
+    supplier: HS
+    locations: [SMI]
+    from: 2026-04-13
+    to: 2026-04-24
+    product: CHOC
+    delta: "5.00"
+
+  - id: D07
+    kind: non_contract_item
+    title: Item outside the agreement price schedule
+    supplier: BS
+    locations: [RAT]
+    from: 2026-06-01
+    to: 2026-06-12
+    product: SPRAY-OIL
+    name: "Release spray 600ml"
+    qty: "6"
+    price: "7.90"
+
+  - id: D08
+    kind: delivery_fee_wrong
+    title: Delivery charged although the value is above the free delivery threshold
+    supplier: HS
+    locations: [DOC]
+    from: 2026-05-11
+    to: 2026-05-22
+
+  - id: D09
+    kind: duplicate
+    title: Invoice issued twice
+    supplier: BW
+    locations: [RAT]
+    from: 2026-03-01
+    to: 2026-03-31
+
+  - id: D10
+    kind: short_delivery
+    title: Short delivery by weight
+    supplier: CD
+    locations: [DOC]
+    from: 2026-04-06
+    to: 2026-04-17
+    product: BUTTER
+    invoiced_qty: "25"
+    actual_qty: "23.4"
+
+  - id: D11
+    kind: short_delivery
+    title: Short delivery by count
+    supplier: GM
+    locations: [SMI]
+    from: 2026-06-08
+    to: 2026-06-19
+    product: FLR-WH-HG
+    invoiced_qty: "10"
+    actual_qty: "9"
+
+  - id: D12
+    kind: wrong_item
+    title: Substitution (plain flour delivered instead of strong flour)
+    supplier: GM
+    locations: [RAT]
+    from: 2026-05-11
+    to: 2026-05-22
+    product: FLR-WH-HG
+    actual_product: FLR-WH-1
+    qty: "8"
+
+  - id: D13
+    kind: not_ordered
+    title: Goods not ordered were returned but stayed on the invoice
+    supplier: BW
+    locations: [SMI]
+    from: 2026-06-01
+    to: 2026-06-30
+    product: OVEN-CLEANER
+    name: "Oven cleaner 1L"
+    qty: "2"
+    price: "13.90"
+
+  - id: D14
+    kind: vat_rate_wrong
+    title: Standard VAT rate charged on a zero-rated item
+    supplier: CD
+    locations: [SMI]
+    from: 2026-04-20
+    to: 2026-05-08
+    product: BUTTER
+    rate: "23"

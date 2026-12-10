@@ -29,3 +29,9 @@ locations:
   - code: OBL
     name: Ваш Хліб Оболонь
     address: "м. Київ, вул. Житня Набережна, 8"
+
+# Які накладні генератор «фотографує» (перевірка розпізнавання моделлю)
+photos:
+  flagged_supplier: ZO
+  suppliers: [VF, CP, PS, PM, CZ]
+  month: 4

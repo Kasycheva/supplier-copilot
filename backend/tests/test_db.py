@@ -7,9 +7,8 @@
 import psycopg
 import pytest
 
-from supplier_copilot.config import Settings
+from supplier_copilot.config import DATA_ROOT, Settings
 from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.db.admin import DATA_ROOT
 
 settings = Settings()
 pytestmark = [

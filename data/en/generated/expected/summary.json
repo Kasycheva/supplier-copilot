@@ -1,0 +1,15 @@
+{
+  "company": "Ember & Rye Bakehouse Ltd",
+  "period": {
+    "start": "2026-01-01",
+    "end": "2026-06-30"
+  },
+  "invoices": 466,
+  "acts": 4,
+  "contracts": 12,
+  "price_notices": 1,
+  "photos": 6,
+  "discrepancies": 19,
+  "overpayment_total": "860.30",
+  "purchases_total": "157540.16"
+}

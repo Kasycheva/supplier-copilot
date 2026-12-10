@@ -1,0 +1,250 @@
+# Suppliers, agreement terms (versions 1 and 2) and typical orders.
+# All companies and people are fictional.
+#
+# Agreement terms (terms):
+#   prices_include_vat   — schedule prices include VAT (true) or exclude it (false)
+#   price_change         — fixed (prices fixed) | notice (may change with notice_days notice)
+#   payment_days         — payment period, business days
+#   delivery_free_from   — free delivery from this value (excl. VAT); null = always free
+#   delivery_fee         — delivery charge below the threshold (excl. VAT)
+#   min_order            — minimum delivery value; null = none
+#   claim_quantity_days  — period for quantity claims, days
+#   claim_quality_days   — period for quality claims, working days
+#   discount             — discount: percent, min_units (in one delivery), group
+#   late_penalty_percent — supplier penalty per day of late delivery; null = none
+#   force_majeure        — wording variant: a | b (same meaning)
+#
+# spec: items in the agreement. name — as the supplier writes it; price_v1 / price_v2 — price by agreement version.
+# order: qty — quantity range per delivery, p — probability that the item is in a delivery.
+
+suppliers:
+  - code: GM
+    name: Golden Mill Flour Co. Ltd
+    doc_prefix: GM
+    accent: [156, 110, 38]          # document header colour (RGB)
+    vat_payer: true
+    director: P. Miller
+    edrpou: "000011"
+    iban: "IE00 0000 0000 0000 0000 11"
+    address: "Mill Road 3, Kilcolgan, Co. Kildare"
+    schedule: {weekdays: [0, 3], every_weeks: 1}      # Mon and Thu
+    contract: {number: "GM-12/2025", date_v1: 2025-12-15, date_v2: 2026-03-16}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 14
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 3
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: 0.1
+      force_majeure: a
+    terms_v2:
+      payment_days: 10
+      discount: {percent: 3, min_units: 10, group: FLOUR}
+    spec:
+      - {product: FLR-WH-HG, name: "Strong white flour 25kg", price_v1: "24.50", price_v2: "26.20", qty: [6, 10], p: 1.0}
+      - {product: FLR-WH-1, name: "Plain white flour 25kg", price_v1: "19.80", price_v2: "21.00", qty: [2, 4], p: 0.5}
+      - {product: FLR-RYE, name: "Wholemeal rye flour 25kg", price_v1: "27.00", price_v2: "27.00", qty: [1, 3], p: 0.5}
+      - {product: FLR-WG, name: "Wholemeal flour 25kg", price_v1: "22.40", price_v2: "23.60", qty: [1, 2], p: 0.3}
+      - {product: OAT, name: "Rolled oats 25kg", price_v1: "31.00", price_v2: "31.00", qty: [1, 1], p: 0.2}
+      - {product: SEED-SUN, name: "Sunflower seeds hulled", price_v1: "3.10", price_v2: "3.30", qty: [5, 15], p: 0.4}
+      - {product: SESAME, name: "Sesame seeds white hulled", price_v1: "4.60", price_v2: "4.60", qty: [2, 5], p: 0.3}
+      - {product: FLAX, name: "Linseed brown", price_v1: "3.40", price_v2: "3.40", qty: [2, 5], p: 0.3}
+
+  - code: CD
+    name: Clover Dairy Ltd
+    doc_prefix: CD
+    accent: [38, 110, 156]
+    vat_payer: true
+    director: O. Byrne
+    edrpou: "000022"
+    iban: "IE00 0000 0000 0000 0000 22"
+    address: "Creamery Lane 12, Ballymeadow, Co. Meath"
+    schedule: {weekdays: [1], every_weeks: 1}         # Tue
+    contract: {number: "CD-07/2025", date_v1: 2025-12-18, date_v2: 2026-03-17}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 7
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 3
+      claim_quality_days: 2
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      claim_quantity_days: 1
+      payment_days: 14
+    spec:
+      - {product: MILK, name: "Milk whole 3.5%", price_v1: "1.12", price_v2: "1.18", qty: [30, 60], p: 1.0}
+      - {product: CREAM, name: "Fresh cream 38% 1L", price_v1: "4.90", price_v2: "5.20", qty: [10, 25], p: 0.9}
+      - {product: BUTTER, name: "Butter unsalted 82% block", price_v1: "7.80", price_v2: "8.40", qty: [15, 30], p: 1.0}
+      - {product: COTTAGE, name: "Cream cheese full fat", price_v1: "6.20", price_v2: "6.20", qty: [10, 25], p: 0.6}
+      - {product: SOURCREAM, name: "Creme fraiche 2kg", price_v1: "4.10", price_v2: "4.10", qty: [5, 15], p: 0.5}
+      - {product: EGGS, name: "Eggs free range L", price_v1: "0.24", price_v2: "0.26", qty: [300, 600], p: 1.0}
+
+  - code: HS
+    name: Harbour Sweet Supplies Ltd
+    doc_prefix: HS
+    accent: [170, 60, 90]
+    vat_payer: true
+    director: L. Sweeney
+    edrpou: "000033"
+    iban: "IE00 0000 0000 0000 0000 33"
+    address: "Toffee Wharf 21, Dublin 3"
+    schedule: {weekdays: [2], every_weeks: 1}         # Wed
+    contract: {number: "HS-31/2025", date_v1: 2025-12-19, date_v2: 2026-03-18}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 10
+      delivery_free_from: "250.00"
+      delivery_fee: "20.00"
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: 0.1
+      force_majeure: a
+    terms_v2:
+      price_change: notice
+      notice_days: 10
+      delivery_free_from: "400.00"
+    spec:
+      - {product: SUGAR, name: "Caster sugar 25kg", price_v1: "27.50", price_v2: "27.00", qty: [2, 4], p: 1.0}
+      - {product: POWDER, name: "Icing sugar", price_v1: "1.45", price_v2: "1.45", qty: [5, 10], p: 0.5}
+      - {product: CHOC, name: "Dark choc drops 54%", price_v1: "9.80", price_v2: "9.80", qty: [5, 15], p: 0.6}
+      - {product: COCOA, name: "Cocoa powder alk.", price_v1: "8.60", price_v2: "8.60", qty: [2, 5], p: 0.4}
+      - {product: RAISIN, name: "Sultanas golden", price_v1: "4.20", price_v2: "4.20", qty: [3, 8], p: 0.4}
+      - {product: HONEY, name: "Honey Irish blossom", price_v1: "7.50", price_v2: "7.50", qty: [2, 5], p: 0.3}
+      - {product: FILL-CHERRY, name: "Cherry filling bake stable", price_v1: "5.20", price_v2: "5.20", qty: [5, 15], p: 0.4}
+      - {product: FILL-APPLE, name: "Apple filling bake stable", price_v1: "4.10", price_v2: "4.10", qty: [5, 15], p: 0.4}
+      - {product: FILL-ALMOND, name: "Frangipane almond", price_v1: "8.90", price_v2: "8.90", qty: [3, 8], p: 0.3}
+      - {product: WALNUT, name: "Walnut kernels light halves", price_v1: "11.50", price_v2: "11.50", qty: [2, 5], p: 0.3}
+      # Items also bought from other suppliers, for price comparison
+      - {product: YEAST, name: "Fresh bakers yeast", price_v1: "2.95", price_v2: "3.05", qty: [3, 6], p: 0.4}
+      - {product: SESAME, name: "Sesame white", price_v1: "4.40", price_v2: "4.40", qty: [1, 3], p: 0.3}
+    # Price change notice (allowed by the version 2 price change clause)
+    price_notices:
+      - date: 2026-04-20
+        effective: 2026-05-01
+        product: CHOC
+        new_price: "10.70"
+        reason: "The change reflects higher purchase prices for cocoa products."
+
+  - code: BS
+    name: Bakers' Supply Co. Ltd
+    doc_prefix: BS
+    accent: [70, 120, 60]
+    vat_payer: true
+    director: R. Doyle
+    edrpou: "000044"
+    iban: "IE00 0000 0000 0000 0000 44"
+    address: "Unit 5, Technology Park, Naas, Co. Kildare"
+    schedule: {weekdays: [4], every_weeks: 1}         # Fri
+    contract: {number: "BS-15/2025", date_v1: 2025-12-22, date_v2: 2026-03-19}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 7
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 3
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      payment_days: 14
+      min_order: "150.00"
+    spec:
+      - {product: YEAST, name: "Yeast fresh 1kg", price_v1: "2.80", price_v2: "3.10", qty: [8, 15], p: 1.0}
+      - {product: YEAST-DRY, name: "Dried yeast 500g", price_v1: "6.40", price_v2: "6.40", qty: [1, 4], p: 0.4}
+      - {product: IMPROVER, name: "Bread improver", price_v1: "5.20", price_v2: "5.20", qty: [3, 6], p: 0.5}
+      - {product: BAKPOWDER, name: "Baking powder", price_v1: "4.30", price_v2: "4.30", qty: [2, 4], p: 0.4}
+      - {product: SALT, name: "Sea salt fine", price_v1: "0.55", price_v2: "0.55", qty: [20, 40], p: 0.8}
+      - {product: CROISSANT, name: "Croissant all butter frozen x60", price_v1: "24.00", price_v2: "25.50", qty: [1, 3], p: 0.6}
+      - {product: BAG-BREAD, name: "Paper bag for bread", price_v1: "0.07", price_v2: "0.07", qty: [1000, 3000], p: 0.9}
+      - {product: BOARD-CAKE, name: "Cake board gold 28cm", price_v1: "0.34", price_v2: "0.34", qty: [50, 150], p: 0.5}
+
+  - code: KP
+    name: Kestrel Packaging
+    doc_prefix: KP
+    accent: [120, 90, 160]
+    vat_payer: false                # small trader below the VAT registration threshold
+    director: D. Kestrel
+    edrpou: "000055 (sole trader)"
+    iban: "IE00 0000 0000 0000 0000 55"
+    address: "Carton Yard 2, Swords, Co. Dublin"
+    schedule: {weekdays: [0], every_weeks: 2}         # Mon, every two weeks
+    contract: {number: "KP-03/2025", date_v1: 2025-12-23, date_v2: 2026-03-20}
+    terms_v1:
+      prices_include_vat: false
+      price_change: fixed
+      payment_days: 5
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      delivery_free_from: "150.00"
+      delivery_fee: "12.00"
+      late_penalty_percent: 0.1
+    spec:
+      - {product: BOX-CAKE, name: "Cake box 30x30", price_v1: "0.85", price_v2: "0.92", qty: [50, 150], p: 0.9}
+      - {product: BOX-PASTRY, name: "Pastry box windowed", price_v1: "0.62", price_v2: "0.68", qty: [100, 300], p: 0.8}
+      - {product: CUP-250, name: "Paper cup 250ml", price_v1: "0.09", price_v2: "0.09", qty: [500, 1500], p: 0.8}
+      - {product: LID-250, name: "Lid for 8oz cup", price_v1: "0.05", price_v2: "0.05", qty: [500, 1500], p: 0.8}
+      - {product: LABEL, name: "Thermal labels 58x40", price_v1: "4.20", price_v2: "4.20", qty: [4, 10], p: 0.6}
+      - {product: BAG-HANDLE, name: "Kraft carrier bag w/handle", price_v1: "0.21", price_v2: "0.21", qty: [300, 800], p: 0.7}
+      - {product: CAPSULES, name: "Muffin cases 1000pk", price_v1: "9.50", price_v2: "9.50", qty: [1, 3], p: 0.5}
+      # Also bought from Bakers' Supply: the figure is higher, but no VAT is charged, so compare what is actually paid
+      - {product: BAG-BREAD, name: "Kraft bread bag", price_v1: "0.08", price_v2: "0.08", qty: [500, 1500], p: 0.5}
+
+  - code: BW
+    name: Brightwash Hygiene Ltd
+    doc_prefix: BW
+    accent: [40, 140, 140]
+    vat_payer: true
+    director: V. Clarke
+    edrpou: "000066"
+    iban: "IE00 0000 0000 0000 0000 66"
+    address: "Soapworks Avenue 40, Dublin 12"
+    schedule: {weekdays: [3], every_weeks: 2, week_offset: 1}  # Thu, every two weeks
+    contract: {number: "BW-22/2025", date_v1: 2025-12-24, date_v2: 2026-03-23}
+    terms_v1:
+      prices_include_vat: true
+      price_change: fixed
+      payment_days: 10
+      delivery_free_from: null
+      delivery_fee: null
+      min_order: null
+      claim_quantity_days: 2
+      claim_quality_days: 5
+      discount: null
+      late_penalty_percent: null
+      force_majeure: a
+    terms_v2:
+      prices_include_vat: false
+      claim_quality_days: 2
+      force_majeure: b
+    spec:
+      - {product: DETERGENT, name: "Washing up liquid 5L", price_v1: "9.20", price_v2: "7.90", qty: [1, 3], p: 0.8}
+      - {product: DISINFECT, name: "Disinfectant 1L", price_v1: "6.40", price_v2: "5.30", qty: [4, 10], p: 0.9}
+      - {product: GLOVES, name: "Nitrile gloves 100pk", price_v1: "7.90", price_v2: "6.60", qty: [3, 8], p: 0.9}
+      - {product: NAPKINS, name: "Napkins paper 100pk", price_v1: "2.10", price_v2: "1.75", qty: [10, 30], p: 0.7}
+      - {product: TOWELS, name: "Paper towel roll", price_v1: "2.60", price_v2: "2.15", qty: [12, 36], p: 0.8}
+      - {product: TRASHBAG, name: "Refuse sacks 120L", price_v1: "3.40", price_v2: "2.80", qty: [3, 6], p: 0.7}
+      - {product: PARCHMENT, name: "Baking parchment roll", price_v1: "14.50", price_v2: "11.90", qty: [2, 6], p: 0.8}
+      - {product: FILM, name: "Cling film 300m", price_v1: "16.80", price_v2: "13.80", qty: [1, 2], p: 0.6}
+      - {product: SPONGE, name: "Sponge scourer 10pk", price_v1: null, price_v2: "1.40", qty: [10, 20], p: 0.6}

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import io
-import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pdfplumber
 import psycopg
@@ -12,9 +11,9 @@ import psycopg
 from supplier_copilot.config import Settings
 from supplier_copilot.contracts.extract import Clause, ContractDoc
 from supplier_copilot.contracts.terms import extract_terms
-from supplier_copilot.invoices.extract_pdf import NotRecognized, parse_amount
 from supplier_copilot.invoices.normalize import Catalog, match_line
 from supplier_copilot.invoices.schemas import ExtractedLine
+from supplier_copilot.lang import Lang, NotRecognized
 from supplier_copilot.llm import document_text, embed
 
 
@@ -23,12 +22,17 @@ def vector_literal(values: list[float]) -> str:
     return "[" + ",".join(f"{v:.7f}" for v in values) + "]"
 
 
-def clause_text(clause: Clause) -> str:
-    return document_text(clause.body, f"{clause.section}, пункт {clause.clause_no}")
+def clause_text(clause: Clause, L: Lang) -> str:
+    return document_text(clause.body, L.t("refs.clause_context", section=clause.section, clause=clause.clause_no))
 
 
 def save_contract(
-    conn: psycopg.Connection, doc: ContractDoc, catalog: Catalog, document_id: int | None, settings: Settings
+    conn: psycopg.Connection,
+    doc: ContractDoc,
+    catalog: Catalog,
+    document_id: int | None,
+    settings: Settings,
+    L: Lang,
 ) -> tuple[int, int]:
     """Зберігає редакцію договору. Повертає (id, номер редакції). Повторно ту саму редакцію не зберігає."""
     supplier = catalog.supplier_by_name(doc.supplier_name)
@@ -42,7 +46,7 @@ def save_contract(
     if same:
         return same[0], same[1]
 
-    vectors = embed([clause_text(c) for c in doc.clauses], settings)  # до транзакції: запит до моделі довгий
+    vectors = embed([clause_text(c, L) for c in doc.clauses], settings)  # до транзакції: запит до моделі довгий
     with conn.transaction():
         version = conn.execute(
             "SELECT coalesce(max(version), 0) + 1 FROM core.contracts WHERE supplier_id = %s AND number = %s",
@@ -66,7 +70,7 @@ def save_contract(
                 doc.effective_from,
                 doc.prices_include_vat,
                 document_id,
-                extract_terms([c.model_dump() for c in doc.clauses]).model_dump_json(),
+                extract_terms([c.model_dump() for c in doc.clauses], L).model_dump_json(),
             ),
         ).fetchone()[0]
         with conn.cursor() as cur:
@@ -112,7 +116,7 @@ def load_contract(conn: psycopg.Connection, contract_id: int) -> dict:
         (contract_id,),
     ).fetchone()
     prices = conn.execute(
-        "SELECT p.code, p.name, cp.supplier_name, cp.price FROM core.contract_prices cp"
+        "SELECT p.code, p.name, cp.supplier_name, cp.price, p.vat_rate FROM core.contract_prices cp"
         " JOIN core.products p ON p.id = cp.product_id WHERE cp.contract_id = %s ORDER BY cp.id",
         (contract_id,),
     ).fetchall()
@@ -127,7 +131,14 @@ def load_contract(conn: psycopg.Connection, contract_id: int) -> dict:
         "prices_include_vat": row[7],
         "clauses": load_clauses(conn, contract_id),
         "prices": [
-            {"product_code": p[0], "product_name": p[1], "supplier_name": p[2], "price": str(p[3])} for p in prices
+            {
+                "product_code": p[0],
+                "product_name": p[1],
+                "supplier_name": p[2],
+                "price": str(p[3]),
+                "vat_rate": None if p[4] is None else str(p[4]),
+            }
+            for p in prices
         ],
     }
 
@@ -135,24 +146,20 @@ def load_contract(conn: psycopg.Connection, contract_id: int) -> dict:
 # ---------- повідомлення про зміну цін ----------
 
 
-def extract_price_notice(content: bytes) -> dict:
+def extract_price_notice(content: bytes, L: Lang) -> dict:
     with pdfplumber.open(io.BytesIO(content)) as doc:
         text = " ".join((p.extract_text() or "").replace("\n", " ") for p in doc.pages)
-    m = re.search(
-        r"від (\d{2}\.\d{2}\.\d{4}).*?Договору поставки № (\S+).*?з (\d{2}\.\d{2}\.\d{4}) ціна на товар «(.+?)» "
-        r"становитиме ([\d\s]+,\d{2})",
-        text,
-    )
-    supplier = re.search(r"Директор (.+?)\s+_", text)
+    m = L.rx("parse.notice.body").search(text)
+    supplier = L.rx("parse.notice.supplier").search(text)
     if not m or not supplier:
         raise NotRecognized("це не лист про зміну ціни знайомого вигляду")
     return {
-        "notice_date": datetime.strptime(m.group(1), "%d.%m.%Y").date(),
-        "contract_number": m.group(2),
-        "effective_from": datetime.strptime(m.group(3), "%d.%m.%Y").date(),
-        "product_name": m.group(4),
-        "new_price": parse_amount(m.group(5)),
-        "supplier_name": supplier.group(1).strip(),
+        "notice_date": L.parse_short_date(m.group("date")),
+        "contract_number": m.group("number"),
+        "effective_from": L.parse_short_date(m.group("effective")),
+        "product_name": m.group("product"),
+        "new_price": L.parse_amount(m.group("price")),
+        "supplier_name": supplier.group("name").strip(),
     }
 
 

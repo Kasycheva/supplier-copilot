@@ -6,8 +6,13 @@ const locale = (lang: Lang) => (lang === 'uk' ? 'uk-UA' : 'en-GB')
 
 export function money(value: number | string, lang: Lang, currency = 'UAH'): string {
   const n = typeof value === 'string' ? Number(value) : value
-  const text = new Intl.NumberFormat(locale(lang), { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
-  return lang === 'uk' && currency === 'UAH' ? `${text} грн` : `${currency} ${text}`
+  const digits = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+  // Гривня за звичаєм пишеться словом; решта валют — стандартним форматом мови (€1,150.50 / 1 150,50 €)
+  if (currency === 'UAH') {
+    const text = new Intl.NumberFormat(locale(lang), digits).format(n)
+    return lang === 'uk' ? `${text} грн` : `UAH ${text}`
+  }
+  return new Intl.NumberFormat(locale(lang), { style: 'currency', currency, ...digits }).format(n)
 }
 
 export function amount(value: number | string, lang: Lang, digits = 2): string {
@@ -24,6 +29,16 @@ export function monthLabel(value: string, lang: Lang, style: 'short' | 'long' = 
   return new Intl.DateTimeFormat(locale(lang), { month: style, year: style === 'long' ? 'numeric' : undefined }).format(
     new Date(y, m - 1, 1),
   )
+}
+
+/** Велика сума з валютою коротко: «5,78 млн грн» / «€157.5k». */
+export function compactMoney(value: number | string, lang: Lang, currency = 'UAH'): string {
+  const text = compact(value, lang)
+  if (currency === 'UAH') return `${text} ${lang === 'uk' ? 'грн' : 'UAH'}`
+  const symbol = new Intl.NumberFormat(locale(lang), { style: 'currency', currency })
+    .formatToParts(0)
+    .find((p) => p.type === 'currency')?.value ?? currency
+  return lang === 'uk' ? `${text} ${symbol}` : `${symbol}${text}`
 }
 
 /** Велика сума коротко: 5 782 145 → «5,78 млн» / «5.78 m». */

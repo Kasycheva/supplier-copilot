@@ -1,5 +1,7 @@
 """API для інтерфейсу: налаштування вітрини, довідники, накладні, прогін прикладу без запису в базу."""
 
+from decimal import Decimal
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -66,3 +68,20 @@ def test_demo_run_finds_issue_and_writes_nothing():
     assert "duplicate_number" not in {i["code"] for i in result["review"]["issues"]}  # приклад уже в базі — це не дубль
     assert counts() == before
     assert client.post("/api/invoices/demo-run", json={"sample": "nope"}).status_code == 404
+
+
+@needs_db
+@pytest.mark.parametrize(("dataset", "locations"), [("ua", ["CEN", "DNP", "OBL"]), ("en", ["SMI", "RAT", "DOC"])])
+def test_overview_by_location_adds_up_to_the_total(dataset, locations):
+    """Огляд по кожному об'єкту разом дає загальний огляд: накладні, закупівлі, переплата."""
+    headers = {"X-Dataset": dataset}
+    total = client.get("/api/analytics/overview", headers=headers).json()
+    parts = [client.get("/api/analytics/overview", params={"location": c}, headers=headers).json() for c in locations]
+    assert sum(p["invoices"] for p in parts) == total["invoices"]
+    assert sum(Decimal(p["purchases_total"]) for p in parts) == Decimal(total["purchases_total"])
+    assert sum(Decimal(p["under_question"]) for p in parts) == Decimal(total["under_question"])
+    findings = client.get("/api/analytics/findings", headers=headers).json()
+    by_location = [
+        client.get("/api/analytics/findings", params={"location": c}, headers=headers).json() for c in locations
+    ]
+    assert sum(len(x) for x in by_location) == len(findings)

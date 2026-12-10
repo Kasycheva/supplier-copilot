@@ -14,11 +14,7 @@ from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
-import psycopg
-
-from supplier_copilot.config import Settings
-from supplier_copilot.datagen.loader import load_dataset
-from supplier_copilot.db.admin import DATA_ROOT
+from supplier_copilot.config import DATA_ROOT, Settings
 from supplier_copilot.invoices import repository as repo
 from supplier_copilot.invoices.acts import extract_act, save_act
 from supplier_copilot.invoices.extract_llm import extract_llm
@@ -26,6 +22,7 @@ from supplier_copilot.invoices.extract_pdf import extract_pdf
 from supplier_copilot.invoices.graph import Deps, build_graph
 from supplier_copilot.invoices.normalize import match_line
 from supplier_copilot.invoices.validate import check_invoice
+from supplier_copilot.scope import Scope
 
 
 def _expected(dataset: str) -> tuple[Path, list[dict]]:
@@ -33,17 +30,17 @@ def _expected(dataset: str) -> tuple[Path, list[dict]]:
     return out, json.loads((out / "expected" / "invoices.json").read_text(encoding="utf-8"))
 
 
-def load(dataset: str) -> None:
-    settings = Settings()
-    out, expected = _expected(dataset)
-    vat_rate = load_dataset(DATA_ROOT / dataset).company.vat_rate
+def load(scope: Scope) -> None:
+    out, expected = _expected(scope.dataset)
     started = time.perf_counter()
     statuses: Counter[str] = Counter()
     issue_codes: Counter[str] = Counter()
     methods: Counter[str] = Counter()
-    with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
-        conn.autocommit = True  # кожна накладна зберігається своєю транзакцією (усередині save_invoice)
-        deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=vat_rate)
+    # autocommit: кожна накладна зберігається своєю транзакцією (усередині save_invoice)
+    with scope.connect(autocommit=True) as conn:
+        deps = Deps(
+            conn=conn, catalog=repo.load_catalog(conn), settings=scope.settings, company=scope.company, lang=scope.lang
+        )
         graph = build_graph(deps)  # без checkpointer: автопідтвердження, паузи не буде
         for inv in sorted(expected, key=lambda i: (i["date"], i["file"])):
             content = (out / inv["file"]).read_bytes()
@@ -59,7 +56,7 @@ def load(dataset: str) -> None:
         for act_file in sorted((out / "acts").glob("*.pdf")):
             content = act_file.read_bytes()
             doc_id, _ = repo.store_document(conn, content, f"acts/{act_file.name}", "application/pdf", "act")
-            if save_act(conn, extract_act(content), deps.catalog, doc_id):
+            if save_act(conn, extract_act(content, scope.lang), deps.catalog, doc_id):
                 acts_loaded += 1
         counts = conn.execute(
             "SELECT (SELECT count(*) FROM core.invoices), (SELECT count(*) FROM core.invoice_lines),"
@@ -73,23 +70,29 @@ def load(dataset: str) -> None:
     print(f"час: {time.perf_counter() - started:.0f} с")
 
 
-def evaluate(dataset: str) -> None:
+def evaluate(scope: Scope) -> None:
     """Точність без бази: розпізнавання (поля й рядки) і нормалізація (код товару) проти еталона."""
-    settings = Settings()
-    out, expected = _expected(dataset)
-    with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
+    L = scope.lang
+    out, expected = _expected(scope.dataset)
+    with scope.connect() as conn:
         catalog = repo.load_catalog(conn)
-    vat_rate = load_dataset(DATA_ROOT / dataset).company.vat_rate
     discrepancies = json.loads((out / "expected" / "discrepancies.json").read_text(encoding="utf-8"))
     # Крок «Перевірити» бачить лише помилки всередині самої накладної; решта — звірка з договором (етап 6)
-    should_flag = {d["invoice_file"] for d in discrepancies if d["kind"] in ("arithmetic_error", "vat_non_payer")}
+    seen_on_upload = ("arithmetic_error", "vat_non_payer", "vat_rate_wrong")
+    should_flag = {d["invoice_file"] for d in discrepancies if d["kind"] in seen_on_upload}
     flagged: set[str] = set()
     fields_ok = lines_total = lines_ok = matched = mismatched = 0
     for inv in expected:
-        x = extract_pdf((out / inv["file"]).read_bytes())
+        x = extract_pdf((out / inv["file"]).read_bytes(), L)
         fields_ok += (x.number, str(x.invoice_date), x.total) == (inv["number"], inv["date"], Decimal(inv["total"]))
         supplier = catalog.supplier_by_name(x.supplier_name)
-        if check_invoice(x, vat_payer=catalog.suppliers[supplier]["vat_payer"], vat_rate=vat_rate):
+        rates = {}
+        for a in x.lines:
+            code = match_line(a, supplier, catalog).product_code
+            if code and catalog.products[code]["vat_rate"] is not None:
+                rates[a.line_no] = (catalog.products[code]["name"], catalog.products[code]["vat_rate"])
+        vat_payer = catalog.suppliers[supplier]["vat_payer"]
+        if check_invoice(x, vat_payer, scope.company.vat_rate, L, rates):
             flagged.add(inv["file"])
         for a, b in zip(x.lines, inv["lines"], strict=True):
             lines_total += 1
@@ -108,9 +111,9 @@ def evaluate(dataset: str) -> None:
     )
 
 
-def evaluate_photos(dataset: str) -> None:
-    settings = Settings()
-    out, expected = _expected(dataset)
+def evaluate_photos(scope: Scope) -> None:
+    settings = scope.settings
+    out, expected = _expected(scope.dataset)
     by_file = {i["file"]: i for i in expected}
     photos = json.loads((out / "expected" / "photos.json").read_text(encoding="utf-8"))
     for p in photos:
@@ -135,9 +138,10 @@ def evaluate_photos(dataset: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Завантаження накладних")
     parser.add_argument("command", choices=["load", "eval", "eval-photos"])
-    parser.add_argument("dataset", nargs="?", default="ua")
+    parser.add_argument("dataset", nargs="?", help="набір у data/; за замовчуванням DATASET з .env")
     args = parser.parse_args()
-    {"load": load, "eval": evaluate, "eval-photos": evaluate_photos}[args.command](args.dataset)
+    scope = Scope.of(Settings(), args.dataset)
+    {"load": load, "eval": evaluate, "eval-photos": evaluate_photos}[args.command](scope)
 
 
 if __name__ == "__main__":

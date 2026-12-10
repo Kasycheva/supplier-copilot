@@ -18,9 +18,20 @@ export function mockFetch(routes: Routes) {
 }
 
 export const config = {
-  environment: 'demo', allow_uploads: false, contact_url: null, company: 'Ваш хліб',
-  currency: 'UAH', currency_symbol: 'грн', vat_rate: '20',
+  environment: 'demo', allow_uploads: false, contact_url: null, dataset: 'ua', company: 'Ваш хліб', language: 'uk',
+  currency: 'UAH', currency_symbol: 'грн', vat_rate: '20', vat_by_line: false,
+  datasets: [
+    { code: 'ua', company: 'Ваш хліб', language: 'uk', currency: 'UAH' },
+    { code: 'en', company: 'Ember & Rye', language: 'en', currency: 'EUR' },
+  ],
 }
+
+export const configEn = {
+  ...config, dataset: 'en', company: 'Ember & Rye', language: 'en', currency: 'EUR', currency_symbol: '€', vat_rate: '23',
+  vat_by_line: true,
+}
+
+export const examples = ['Який строк оплати зараз у договорі із Зерновим Обрієм?', 'Which supplier is not a VAT payer?']
 
 export const overview = {
   invoices: 466,

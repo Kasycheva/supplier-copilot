@@ -7,27 +7,29 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date
 
 import pdfplumber
 import psycopg
 
-from supplier_copilot.invoices.extract_pdf import MONTHS, NotRecognized, parse_amount
 from supplier_copilot.invoices.normalize import Catalog, match_line
 from supplier_copilot.invoices.schemas import ExtractedLine
+from supplier_copilot.lang import Lang, NotRecognized
 
 
-def extract_act(content: bytes) -> dict:
+def extract_act(content: bytes, L: Lang) -> dict:
     with pdfplumber.open(io.BytesIO(content)) as doc:
         text = "\n".join(p.extract_text() or "" for p in doc.pages)
         tables = [t for p in doc.pages for t in p.extract_tables()]
-    number = re.search(r"АКТ\s*№\s*(\S+)", text)
-    day = re.search(r"від\s+(\d{1,2})\s+(\w+)\s+(\d{4})", text)
-    invoice = re.search(r"^Накладна:\s*№\s*(\S+)", text, flags=re.MULTILINE)
-    supplier = re.search(r"^Постачальник:\s*(.+)$", text, flags=re.MULTILINE)
-    location = re.search(r"^Об'єкт:\s*(.+)$", text, flags=re.MULTILINE)
-    table = next((t for t in tables if t and (t[0][0] or "").strip() == "№"), None)
-    if not (number and day and invoice and supplier and location and table):
+    P = "parse.act"
+    number = L.rx(f"{P}.number").search(text)
+    day = L.rx(f"{P}.date").search(text)
+    act_date = L.date_from_match(day) if day else None
+    invoice = L.rx(f"{P}.invoice", re.MULTILINE).search(text)
+    supplier = L.rx(f"{P}.supplier", re.MULTILINE).search(text)
+    location = L.rx(f"{P}.location", re.MULTILINE).search(text)
+    header = L.raw("act.columns")[0]
+    table = next((t for t in tables if t and (t[0][0] or "").strip() == header), None)
+    if not (number and act_date and invoice and supplier and location and table):
         raise NotRecognized("це не акт про розбіжності знайомого вигляду")
     lines = []
     for row in table[1:]:
@@ -38,17 +40,17 @@ def extract_act(content: bytes) -> dict:
                     "line_no": int(cells[0]),
                     "written_name": cells[1],
                     "unit": cells[2],
-                    "invoiced_qty": parse_amount(cells[3]),
-                    "actual_qty": parse_amount(cells[4]),
+                    "invoiced_qty": L.parse_amount(cells[3]),
+                    "actual_qty": L.parse_amount(cells[4]),
                     "note": cells[6],
                 }
             )
     return {
-        "number": number.group(1),
-        "act_date": date(int(day.group(3)), MONTHS[day.group(2)], int(day.group(1))),
-        "invoice_number": invoice.group(1),
-        "supplier_name": supplier.group(1).strip(),
-        "location_name": location.group(1).strip(),
+        "number": number.group("number"),
+        "act_date": act_date,
+        "invoice_number": invoice.group("number"),
+        "supplier_name": supplier.group("name").strip(),
+        "location_name": location.group("name").strip(),
         "lines": lines,
     }
 

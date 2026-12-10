@@ -1,0 +1,32 @@
+[
+  {
+    "photo": "photos/GM-00035.jpg",
+    "invoice_file": "invoices/2026-02/GM-00035.pdf",
+    "invoice_number": "GM-00035"
+  },
+  {
+    "photo": "photos/CD-00041.jpg",
+    "invoice_file": "invoices/2026-04/CD-00041.pdf",
+    "invoice_number": "CD-00041"
+  },
+  {
+    "photo": "photos/HS-00037.jpg",
+    "invoice_file": "invoices/2026-04/HS-00037.pdf",
+    "invoice_number": "HS-00037"
+  },
+  {
+    "photo": "photos/BS-00040.jpg",
+    "invoice_file": "invoices/2026-04/BS-00040.pdf",
+    "invoice_number": "BS-00040"
+  },
+  {
+    "photo": "photos/KP-00019.jpg",
+    "invoice_file": "invoices/2026-04/KP-00019.pdf",
+    "invoice_number": "KP-00019"
+  },
+  {
+    "photo": "photos/BW-00019.jpg",
+    "invoice_file": "invoices/2026-04/BW-00019.pdf",
+    "invoice_number": "BW-00019"
+  }
+]
