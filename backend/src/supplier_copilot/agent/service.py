@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import time
 
-import psycopg
 from pydantic import BaseModel
 
 from supplier_copilot.agent.context import load_context
 from supplier_copilot.agent.graph import Answer, build_agent_graph
-from supplier_copilot.config import Settings
+from supplier_copilot.scope import Scope
 
 
 class AgentReply(BaseModel):
@@ -31,15 +30,10 @@ class AgentReply(BaseModel):
     seconds: float
 
 
-def ask(question: str, settings: Settings) -> AgentReply:
-    if settings.database_url_agent is None or settings.database_url_app is None:
-        raise RuntimeError("База не налаштована")
+def ask(question: str, scope: Scope) -> AgentReply:
     started = time.perf_counter()
-    with (
-        psycopg.connect(settings.database_url_agent.get_secret_value(), autocommit=True) as agent_conn,
-        psycopg.connect(settings.database_url_app.get_secret_value(), autocommit=True) as app_conn,
-    ):
-        graph = build_agent_graph(agent_conn, app_conn, load_context(agent_conn), settings)
+    with scope.connect("agent", autocommit=True) as agent_conn, scope.connect("app", autocommit=True) as app_conn:
+        graph = build_agent_graph(agent_conn, app_conn, load_context(agent_conn), scope)
         state = graph.invoke({"question": question})
     answer = Answer.model_validate(state["answer"])
     return AgentReply(
@@ -51,7 +45,13 @@ def ask(question: str, settings: Settings) -> AgentReply:
         sql=state.get("sql"),
         rows=state.get("rows") or [],
         hits=[
-            {k: h[k] for k in ("supplier_code", "contract_number", "version", "clause_no", "body")}
+            {
+                **{k: h[k] for k in ("supplier_code", "contract_number", "version", "clause_no", "body")},
+                # готове посилання у форматі мови клієнта — інтерфейс зіставляє його з джерелами відповіді
+                "ref": scope.lang.t(
+                    "refs.clause", number=h["contract_number"], version=h["version"], clause=h["clause_no"]
+                ),
+            }
             for h in state.get("hits") or []
         ],
         grounded=state.get("grounded", True),

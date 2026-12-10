@@ -8,13 +8,13 @@ from __future__ import annotations
 
 import io
 import re
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 
 import pdfplumber
 from pydantic import BaseModel
 
-from supplier_copilot.invoices.extract_pdf import MONTHS, NotRecognized, parse_amount
+from supplier_copilot.lang import Lang, NotRecognized
 
 
 class Clause(BaseModel):
@@ -40,36 +40,40 @@ class ContractDoc(BaseModel):
     spec: list[SpecLine]
 
 
-SECTION = re.compile(r"^(\d+)\. ([А-ЯҐЄІЇ'’\- ]+)$")
 CLAUSE = re.compile(r"^(\d+\.\d+)\. (.+)$")
-STOP = ("РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН",)
+SECTION = re.compile(r"^(\d+)\. (\D+)$")
 
 
-def _date(text: str) -> date:
-    return datetime.strptime(text, "%d.%m.%Y").date()
+def _is_section(line: str) -> re.Match | None:
+    """Заголовок розділу: «3. ПОРЯДОК РОЗРАХУНКІВ» — номер і текст великими літерами (будь-якою мовою)."""
+    m = SECTION.match(line)
+    return m if m and m.group(2).upper() == m.group(2) and any(ch.isalpha() for ch in m.group(2)) else None
 
 
-def extract_contract(content: bytes) -> ContractDoc:
+def extract_contract(content: bytes, L: Lang) -> ContractDoc:
     with pdfplumber.open(io.BytesIO(content)) as doc:
         pages = [p.extract_text() or "" for p in doc.pages]
         tables = [t for p in doc.pages for t in p.extract_tables()]
-    lines = [ln for page in pages for ln in page.splitlines() if not re.fullmatch(r"стор\. \d+", ln.strip())]
+    footer = L.rx("parse.page_footer")
+    lines = [ln for page in pages for ln in page.splitlines() if not footer.fullmatch(ln.strip())]
     text = "\n".join(lines)
 
-    number = re.search(r"ДОГОВІР ПОСТАВКИ № (\S+)", text)
-    signed = re.search(r"м\. .+?\s(\d{1,2}) (\w+) (\d{4}) р\.", text)
-    supplier = re.search(r"^(.+?) \(далі — Постачальник\)", text, flags=re.MULTILINE)
-    if not (number and signed and supplier) or signed.group(2) not in MONTHS:
+    P = "parse.contract"
+    number = L.rx(f"{P}.number").search(text)
+    signed = L.rx(f"{P}.signed").search(text)
+    supplier = L.rx(f"{P}.supplier", re.MULTILINE).search(text)
+    signed_on = L.date_from_match(signed) if signed else None
+    if not (number and signed_on and supplier):
         raise NotRecognized("це не договір поставки знайомого вигляду")
-    signed_on = date(int(signed.group(3)), MONTHS[signed.group(2)], int(signed.group(1)))
-    redaction = re.search(r"Редакція від (\d{2}\.\d{2}\.\d{4}), чинна з (\d{2}\.\d{2}\.\d{4})", text)
+    redaction = L.rx(f"{P}.redaction").search(text)
+    stop = L.t("contract.requisites")
 
     clauses: list[Clause] = []
     section = ""
     for ln in lines:
-        if ln.strip() in STOP:
+        if ln.strip() == stop:
             break
-        if m := SECTION.match(ln.strip()):
+        if m := _is_section(ln.strip()):
             section = m.group(2).strip().capitalize()
         elif m := CLAUSE.match(ln.strip()):
             clauses.append(Clause(clause_no=m.group(1), section=section, body=m.group(2).strip()))
@@ -78,24 +82,27 @@ def extract_contract(content: bytes) -> ContractDoc:
     if not clauses:
         raise NotRecognized("не знайдено пунктів договору")
 
-    spec_table = next((t for t in tables if t and t[0] and (t[0][0] or "").strip() == "№"), None)
+    header = L.raw("contract.spec_columns")[0]
+    spec_table = next((t for t in tables if t and t[0] and (t[0][0] or "").strip() == header), None)
     if not spec_table:
         raise NotRecognized("не знайдено специфікації")
     price_header = (spec_table[0][-1] or "").replace("\n", " ")
     spec = [
         SpecLine(
-            name=(row[1] or "").replace("\n", " ").strip(), unit=(row[2] or "").strip(), price=parse_amount(row[3])
+            name=(row[1] or "").replace("\n", " ").strip(), unit=(row[2] or "").strip(), price=L.parse_amount(row[-1])
         )
         for row in spec_table[1:]
         if row and (row[0] or "").strip().isdigit()
     ]
+    # «без ПДВ» містить «з ПДВ», тому спершу перевіряємо «без»
+    with_vat, without_vat = L.t(f"{P}.price_with_vat"), L.t(f"{P}.price_without_vat")
     return ContractDoc(
-        number=number.group(1),
-        supplier_name=supplier.group(1).strip(),
+        number=number.group("number"),
+        supplier_name=supplier.group("name").strip(),
         signed_on=signed_on,
-        redaction_date=_date(redaction.group(1)) if redaction else None,
-        effective_from=_date(redaction.group(2)) if redaction else signed_on,
-        prices_include_vat="без ПДВ" not in price_header and "з ПДВ" in price_header,  # «без ПДВ» містить «з ПДВ»!
+        redaction_date=L.parse_short_date(redaction.group("date")) if redaction else None,
+        effective_from=L.parse_short_date(redaction.group("effective")) if redaction else signed_on,
+        prices_include_vat=without_vat not in price_header and with_vat in price_header,
         clauses=clauses,
         spec=spec,
     )

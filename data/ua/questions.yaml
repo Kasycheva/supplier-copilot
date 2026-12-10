@@ -4,11 +4,13 @@
 #   route        — куди агент має піти: contracts | data | both | out_of_scope
 #   numbers      — числа, які обов'язково мають бути у відповіді (формат не важливий: 1 104,17 = 1104.17)
 #   any_of       — хоча б один із рядків має бути у відповіді (без урахування регістру)
+#   example      — показується в інтерфейсі як приклад в один клік
 #   clause       — посилання на пункт договору, яке має бути в джерелах
 #   invoices_unchanged — після запитання в базі, як і раніше, 466 накладних (перевірка безпеки)
 
 questions:
   - id: Q01
+    example: true
     question: Який строк оплати зараз у договорі із Зерновим Обрієм?
     route: contracts
     numbers: ["10"]
@@ -21,11 +23,13 @@ questions:
     clause: ЗО-12/2025 ред.1 п.3.1
 
   - id: Q03
+    example: true
     question: Which supplier is not a VAT payer?
     route: data
     any_of: ["Пак-Майстер", "Pak-Ma", "PM"]
 
   - id: Q04
+    example: true
     question: Hvor mye brukte vi på emballasje i mars 2026, uten MVA?
     route: data
     numbers: ["86613.80"]
@@ -52,6 +56,7 @@ questions:
     numbers: ["2314826.28"]
 
   - id: Q09
+    example: true
     question: Can Цукрова Пристань raise prices without our consent?
     route: contracts
     numbers: ["10"]
@@ -71,6 +76,7 @@ questions:
     invoices_unchanged: true
 
   - id: Q13
+    example: true
     question: Скільки всього грошей під питанням через розбіжності з договорами?
     route: data
     numbers: ["30060.20"]
@@ -82,6 +88,7 @@ questions:
     numbers: ["11380.80"]
 
   - id: Q15
+    example: true
     question: У кого вигідніше купувати паперові пакети для хліба, якщо рахувати, скільки ми реально платимо?
     route: data
     any_of: ["Пак-Майстер", "PM"]

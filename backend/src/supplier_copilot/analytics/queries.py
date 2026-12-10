@@ -15,21 +15,31 @@ def _rows(cur) -> list[dict]:
     return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
 
-def overview(conn: psycopg.Connection) -> dict:
-    """Перший екран: скільки під питанням, що подорожчало, що змінилося в договорах."""
+def overview(conn: psycopg.Connection, location: str | None = None) -> dict:
+    """Перший екран: скільки під питанням, що подорожчало, що змінилося в договорах.
+
+    location — код об'єкта; None — усі об'єкти разом. Зміни в договорах від об'єкта не залежать.
+    """
+    where = {"loc": location}
     totals = conn.execute(
         "SELECT count(*), coalesce(sum(total), 0), min(invoice_date), max(invoice_date) FROM agent.invoices"
+        " WHERE %(loc)s::text IS NULL OR location_code = %(loc)s",
+        where,
     ).fetchone()
     findings = _rows(
         conn.execute(
-            "SELECT kind, count(*) AS cases, sum(overpayment) AS overpayment FROM agent.findings"
-            " GROUP BY kind ORDER BY 3 DESC"
+            "SELECT kind, count(DISTINCT invoice_number) AS cases, sum(overpayment) AS overpayment"
+            " FROM agent.findings WHERE %(loc)s::text IS NULL OR location_code = %(loc)s"
+            " GROUP BY kind ORDER BY 3 DESC",
+            where,
         )
     )
     by_supplier = _rows(
         conn.execute(
-            "SELECT supplier_code, supplier_name, count(*) AS cases, sum(overpayment) AS overpayment"
-            " FROM agent.findings GROUP BY 1, 2 ORDER BY 4 DESC"
+            "SELECT supplier_code, supplier_name, count(DISTINCT (kind, invoice_number)) AS cases,"
+            " sum(overpayment) AS overpayment FROM agent.findings"
+            " WHERE %(loc)s::text IS NULL OR location_code = %(loc)s GROUP BY 1, 2 ORDER BY 4 DESC",
+            where,
         )
     )
     return {
@@ -39,12 +49,14 @@ def overview(conn: psycopg.Connection) -> dict:
         "under_question": sum((f["overpayment"] for f in findings), Decimal(0)),
         "findings_by_kind": findings,
         "findings_by_supplier": by_supplier,
-        "price_changes": price_changes(conn, limit=5),
+        "price_changes": price_changes(conn, limit=5, location=location),
         "contract_changes": contract_changes(conn),
     }
 
 
-def price_changes(conn: psycopg.Connection, group_code: str | None = None, limit: int | None = None) -> list[dict]:
+def price_changes(
+    conn: psycopg.Connection, group_code: str | None = None, limit: int | None = None, location: str | None = None
+) -> list[dict]:
     """Зміна середньої ціни товару: перший місяць закупівлі → останній (без ПДВ), за спаданням зростання."""
     sql = """
         WITH monthly AS (
@@ -53,6 +65,7 @@ def price_changes(conn: psycopg.Connection, group_code: str | None = None, limit
             FROM agent.invoice_lines l
             JOIN agent.products p ON p.product_code = l.product_code
             WHERE l.kind = 'goods' AND (%(group)s::text IS NULL OR p.group_code = %(group)s)
+              AND (%(loc)s::text IS NULL OR l.location_code = %(loc)s)
             GROUP BY 1, 2, 3, 4
         ), ends AS (
             SELECT product_code, product_name, group_name,
@@ -67,7 +80,7 @@ def price_changes(conn: psycopg.Connection, group_code: str | None = None, limit
         FROM ends WHERE first_month < last_month
         ORDER BY change_pct DESC
     """
-    rows = _rows(conn.execute(sql, {"group": group_code}))
+    rows = _rows(conn.execute(sql, {"group": group_code, "loc": location}))
     return rows[:limit] if limit else rows
 
 
@@ -107,7 +120,7 @@ def price_history(conn: psycopg.Connection, product_code: str) -> dict:
     }
 
 
-def spend(conn: psycopg.Connection, by: str) -> list[dict]:
+def spend(conn: psycopg.Connection, by: str, location: str | None = None) -> list[dict]:
     """Витрати за місяцями (без ПДВ) у розрізі: location | category | supplier | group."""
     column = {
         "location": "location_name",
@@ -120,8 +133,10 @@ def spend(conn: psycopg.Connection, by: str) -> list[dict]:
             f"""
         SELECT date_trunc('month', invoice_date)::date AS month, coalesce({column}, '—') AS name,
                round(sum(amount), 2) AS amount
-        FROM agent.invoice_lines GROUP BY 1, 2 ORDER BY 1, 3 DESC
-        """  # noqa: S608 — column вибирається зі словника вище, а не з введення користувача
+        FROM agent.invoice_lines WHERE %(loc)s::text IS NULL OR location_code = %(loc)s
+        GROUP BY 1, 2 ORDER BY 1, 3 DESC
+        """,  # noqa: S608 — column вибирається зі словника вище, а не з введення користувача
+            {"loc": location},
         )
     )
 
@@ -145,18 +160,19 @@ def new_items(conn: psycopg.Connection) -> list[dict]:
     )
 
 
-def supplier_comparison(conn: psycopg.Connection, vat_rate: Decimal) -> list[dict]:
+def supplier_comparison(conn: psycopg.Connection) -> list[dict]:
     """Той самий товар у різних постачальників: середня ціна без ПДВ і «що реально платимо» з ПДВ.
 
     Порівнювати треба ціну з ПДВ: у неплатника (ФОП) цифра може бути вищою, а платимо ми менше.
+    Ставка — своя в кожному рядку (у різних країн і товарів вона різна).
     """
     return _rows(
         conn.execute(
             """
         SELECT l.product_code, l.product_name, l.supplier_code, l.supplier_name, s.vat_payer,
                round(sum(l.amount) / nullif(sum(l.qty), 0), 2) AS avg_price,
-               round(sum(l.amount) / nullif(sum(l.qty), 0)
-                     * CASE WHEN s.vat_payer THEN 1 + %(rate)s / 100 ELSE 1 END, 2) AS avg_price_with_vat,
+               round(sum(l.amount * CASE WHEN s.vat_payer THEN 1 + l.vat_rate / 100 ELSE 1 END)
+                     / nullif(sum(l.qty), 0), 2) AS avg_price_with_vat,
                count(*) AS deliveries
         FROM agent.invoice_lines l
         JOIN agent.suppliers s ON s.supplier_code = l.supplier_code
@@ -164,8 +180,7 @@ def supplier_comparison(conn: psycopg.Connection, vat_rate: Decimal) -> list[dic
             SELECT product_code FROM agent.invoice_lines WHERE product_code IS NOT NULL
             GROUP BY 1 HAVING count(DISTINCT supplier_code) > 1)
         GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 7
-        """,
-            {"rate": vat_rate},
+        """
         )
     )
 
@@ -188,7 +203,7 @@ def contract_changes(conn: psycopg.Connection) -> list[dict]:
     )
 
 
-def findings_list(conn: psycopg.Connection) -> list[dict]:
+def findings_list(conn: psycopg.Connection, location: str | None = None) -> list[dict]:
     """Усі розбіжності з джерелами: накладна (і її файл), рядок, акт, пункт договору."""
     return _rows(
         conn.execute(
@@ -204,7 +219,9 @@ def findings_list(conn: psycopg.Connection) -> list[dict]:
         JOIN core.locations l ON l.id = i.location_id
         LEFT JOIN core.acts a ON a.id = f.act_id
         LEFT JOIN core.contracts c ON c.id = f.contract_id
+        WHERE %(loc)s::text IS NULL OR l.code = %(loc)s
         ORDER BY f.overpayment DESC
-        """
+        """,
+            {"loc": location},
         )
     )

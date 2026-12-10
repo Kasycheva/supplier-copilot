@@ -22,7 +22,8 @@ from supplier_copilot.datagen.models import (
     Scenario,
     Supplier,
 )
-from supplier_copilot.datagen.money import fmt_money, fmt_qty, money, vat_of, without_vat
+from supplier_copilot.datagen.money import money, vat_of, without_vat
+from supplier_copilot.lang import get_lang
 
 
 @dataclass
@@ -46,7 +47,7 @@ class Simulator:
     def __init__(self, ds: Dataset):
         self.ds = ds
         self.rng = random.Random(ds.company.seed)
-        self.rate = ds.company.vat_rate
+        self.L = get_lang(ds.company.language)
         self.groups = {p.code: p.group for p in ds.catalog.products}
 
     # ---------- ціни та умови ----------
@@ -69,7 +70,7 @@ class Simulator:
         """Ціна без ПДВ, яка має стояти в накладній."""
         price = self.contract_price(supplier, product, day, version)
         if supplier.vat_payer and supplier.terms(version).prices_include_vat:
-            return without_vat(price, self.rate)
+            return without_vat(price, self.ds.product_rate(product))
         return price
 
     def build_invoice(
@@ -95,6 +96,7 @@ class Simulator:
                     qty=it.qty,
                     price=price,
                     amount=money(it.qty * price),
+                    vat_rate=self.ds.product_rate(it.product),
                 )
             )
 
@@ -106,12 +108,13 @@ class Simulator:
                 lines.append(
                     InvoiceLine(
                         product=None,
-                        name=f"Знижка {fmt_qty(terms.discount.percent)}% за обсяг згідно з договором",
+                        name=self.L.t("lines.discount", percent=self.L.qty(terms.discount.percent)),
                         unit="",
                         qty=Decimal(1),
                         price=amount,
                         amount=amount,
                         kind="discount",
+                        vat_rate=self.ds.group_rate(terms.discount.group),
                     )
                 )
 
@@ -134,22 +137,28 @@ class Simulator:
             )
         )
 
-    @staticmethod
-    def delivery_line(fee: Decimal) -> InvoiceLine:
+    def delivery_line(self, fee: Decimal) -> InvoiceLine:
         return InvoiceLine(
             product=None,
-            name="Доставка",
-            unit="послуга",
+            name=self.L.t("lines.delivery"),
+            unit=self.L.t("lines.delivery_unit"),
             qty=Decimal(1),
             price=fee,
             amount=fee,
             kind="delivery",
+            vat_rate=self.ds.company.vat_rate,  # послуга доставки — за основною ставкою
         )
 
     def with_totals(self, inv: Invoice) -> Invoice:
-        """Підсумки рахуються за сумами рядків, як їх надрукував постачальник."""
+        """Підсумки рахуються за сумами рядків, як їх надрукував постачальник.
+
+        ПДВ — окремо за кожною ставкою від суми рядків із цією ставкою (за однієї ставки — від усієї суми).
+        """
         subtotal = sum((ln.amount for ln in inv.lines), Decimal(0))
-        vat = vat_of(subtotal, self.rate) if inv.vat_shown else Decimal(0)
+        bases: dict[Decimal, Decimal] = {}
+        for ln in inv.lines:
+            bases[ln.vat_rate] = bases.get(ln.vat_rate, Decimal(0)) + ln.amount
+        vat = sum((vat_of(b, r) for r, b in bases.items()), Decimal(0)) if inv.vat_shown else Decimal(0)
         return inv.model_copy(update={"subtotal": money(subtotal), "vat": vat, "total": money(subtotal + vat)})
 
     # ---------- поставки ----------
@@ -232,7 +241,7 @@ class Simulator:
         result.invoices.sort(key=lambda inv: (inv.date, inv.supplier, inv.location, inv.file))
         result.acts.sort(key=lambda a: a.date)
         for n, act in enumerate(result.acts, start=1):
-            act.number = f"А-{n:03d}"
+            act.number = self.L.t("act.number", n=n)
             act.file = f"acts/act-{n:03d}.pdf"
         for d in result.discrepancies:
             if d.act_number == "pending":
@@ -245,6 +254,8 @@ class Planter:
 
     def __init__(self, sim: Simulator, deliveries: list[tuple[Invoice, list[Item]]], result: Result):
         self.sim = sim
+        self.L = sim.L
+        self.cur = sim.ds.company.currency_symbol
         self.deliveries = deliveries
         self.result = result
         self.used: set[str] = set()
@@ -302,11 +313,11 @@ class Planter:
         inv: Invoice,
         correct: Invoice,
         line: int | None,
-        expected: str,
-        actual: str,
+        texts: tuple[str, str],
         overpayment: Decimal | None = None,
         act: bool = False,
     ) -> None:
+        expected, actual = texts
         self.result.discrepancies.append(
             Discrepancy(
                 id=f"{sc.id}-{inv.location}" if len(sc.locations) > 1 else sc.id,
@@ -324,6 +335,12 @@ class Planter:
                 overpayment=money(overpayment if overpayment is not None else inv.total - correct.total),
             )
         )
+
+    def texts(self, kind: str, **values) -> tuple[str, str]:
+        """Тексти «як має бути» / «як у документі» з мовного пакета."""
+        expected, actual = self.L.raw(f"planted.{kind}")
+        values.setdefault("cur", self.cur)
+        return expected.format(**values), actual.format(**values)
 
     def add_act(self, inv: Invoice, lines: list[ActLine]) -> None:
         self.result.acts.append(
@@ -354,8 +371,7 @@ class Planter:
             bad,
             correct,
             n,
-            f"ціна {fmt_money(contract)} грн без ПДВ (договір)",
-            f"ціна {fmt_money(sc.price)} грн",
+            self.texts(sc.kind, contract=self.L.money(contract), price=self.L.money(sc.price)),
         )
 
     def _recalc_discount(self, inv: Invoice) -> Invoice:
@@ -387,8 +403,7 @@ class Planter:
             bad,
             correct,
             None,
-            f"договірні ціни вже з ПДВ; разом до сплати {fmt_money(correct.total)} грн",
-            f"ПДВ нараховано зверху; до сплати {fmt_money(bad.total)} грн",
+            self.texts(sc.kind, correct=self.L.money(correct.total), total=self.L.money(bad.total)),
         )
 
     def _vat_non_payer(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
@@ -400,8 +415,7 @@ class Planter:
             bad,
             correct,
             None,
-            "постачальник не є платником ПДВ, ПДВ 0,00",
-            f"нараховано ПДВ {fmt_money(bad.vat)} грн",
+            self.texts(sc.kind, zero=self.L.money(Decimal(0)), vat=self.L.money(bad.vat)),
         )
 
     def _price_early(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
@@ -422,17 +436,16 @@ class Planter:
             bad,
             correct,
             n,
-            f"до {self.supplier(inv).contract.effective_v2:%d.%m.%Y} діють ціни редакції 1 договору",
-            "застосовано ціни редакції 2",
+            self.texts(sc.kind, date=self.L.short_date(self.supplier(inv).contract.effective_v2)),
         )
 
     def _discount_missing(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
         terms = self.supplier(inv).terms(inv.contract_version)
         group_qty = sum(i.qty for i in items if self.sim.groups[i.product] == terms.discount.group)
         if group_qty < terms.discount.min_units:
-            items = self.ensure_item(inv, items, "FLR-WH-HG")
-            flour = next(i for i in items if i.product == "FLR-WH-HG")
-            flour.qty += Decimal(terms.discount.min_units) - group_qty
+            items = self.ensure_item(inv, items, sc.product)
+            extra = next(i for i in items if i.product == sc.product)
+            extra.qty += Decimal(terms.discount.min_units) - group_qty
         correct = self.rebuild(inv, items)
         discount = next(ln for ln in correct.lines if ln.kind == "discount")
         bad = self.sim.with_totals(
@@ -444,8 +457,7 @@ class Planter:
             bad,
             correct,
             None,
-            f"знижка {fmt_money(-discount.amount)} грн без ПДВ",
-            "знижки немає",
+            self.texts(sc.kind, amount=self.L.money(-discount.amount)),
         )
 
     def _arithmetic_error(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
@@ -463,8 +475,13 @@ class Planter:
             bad,
             correct,
             n,
-            f"{fmt_qty(ln.qty)} × {fmt_money(ln.price)} = {fmt_money(right)}",
-            f"у рядку {fmt_money(ln.amount)}",
+            self.texts(
+                sc.kind,
+                qty=self.L.qty(ln.qty),
+                price=self.L.money(ln.price),
+                right=self.L.money(right),
+                amount=self.L.money(ln.amount),
+            ),
         )
 
     def _non_contract_item(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
@@ -476,14 +493,15 @@ class Planter:
             bad,
             correct,
             self.line_no(bad, sc.product),
-            "товару немає в специфікації договору",
-            f"{sc.name}: {fmt_qty(sc.qty)} × {fmt_money(sc.price)}",
+            self.texts(sc.kind, name=sc.name, qty=self.L.qty(sc.qty), price=self.L.money(sc.price)),
         )
 
     def _delivery_fee_wrong(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
         terms = self.supplier(inv).terms(inv.contract_version)
         correct = self.rebuild(inv, items)
-        while correct.subtotal < terms.delivery_free_from:
+        # Доповнюємо поставку, доки за договором доставка не стане безкоштовною.
+        # Порівнюємо не subtotal (він уже містить доставку), а наявність рядка доставки
+        while any(ln.kind == "delivery" for ln in correct.lines):
             items[0].qty += 1
             correct = self.rebuild(inv, items)
         bad = self.sim.with_totals(
@@ -495,8 +513,12 @@ class Planter:
             bad,
             correct,
             len(bad.lines),
-            f"доставка безкоштовна від {fmt_money(terms.delivery_free_from)} грн, сума {fmt_money(correct.subtotal)}",
-            f"виставлено доставку {fmt_money(terms.delivery_fee)} грн",
+            self.texts(
+                sc.kind,
+                free_from=self.L.money(terms.delivery_free_from),
+                subtotal=self.L.money(correct.subtotal),
+                fee=self.L.money(terms.delivery_fee),
+            ),
         )
 
     def _duplicate(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
@@ -507,8 +529,7 @@ class Planter:
             copy,
             copy,
             None,
-            f"накладна {inv.number} вже отримана ({inv.file})",
-            "та сама накладна надійшла вдруге",
+            self.texts(sc.kind, number=inv.number, file=inv.file),
             overpayment=copy.total,
         )
 
@@ -530,7 +551,7 @@ class Planter:
                     unit=unit,
                     invoiced_qty=sc.invoiced_qty,
                     actual_qty=sc.actual_qty,
-                    note="Недостача при прийманні",
+                    note=self.L.t("act.notes.short"),
                 )
             ],
         )
@@ -539,8 +560,7 @@ class Planter:
             bad,
             correct,
             n,
-            f"фактично прийнято {fmt_qty(sc.actual_qty)} ({unit})",
-            f"у накладній {fmt_qty(sc.invoiced_qty)} ({unit})",
+            self.texts(sc.kind, actual=self.L.qty(sc.actual_qty), invoiced=self.L.qty(sc.invoiced_qty), unit=unit),
             act=True,
         )
 
@@ -561,14 +581,14 @@ class Planter:
                     unit=actual.unit,
                     invoiced_qty=sc.qty,
                     actual_qty=Decimal(0),
-                    note="Не надійшло",
+                    note=self.L.t("act.notes.missing"),
                 ),
                 ActLine(
                     name=actual.name,
                     unit=actual.unit,
                     invoiced_qty=Decimal(0),
                     actual_qty=sc.qty,
-                    note="Надійшло замість позиції вище (пересорт)",
+                    note=self.L.t("act.notes.substituted"),
                 ),
             ],
         )
@@ -577,8 +597,7 @@ class Planter:
             bad,
             correct,
             n,
-            f"фактично привезено: {actual.name}",
-            f"у накладній: {bad.lines[n - 1].name}",
+            self.texts(sc.kind, actual=actual.name, written=bad.lines[n - 1].name),
             act=True,
         )
 
@@ -595,7 +614,7 @@ class Planter:
                     unit=bad.lines[n - 1].unit,
                     invoiced_qty=sc.qty,
                     actual_qty=Decimal(0),
-                    note="Не замовлялось, повернуто водію",
+                    note=self.L.t("act.notes.not_ordered"),
                 )
             ],
         )
@@ -604,7 +623,29 @@ class Planter:
             bad,
             correct,
             n,
-            "товар повернуто водію (акт)",
-            f"залишився в накладній: {sc.name}",
+            self.texts(sc.kind, name=sc.name),
             act=True,
+        )
+
+    def _vat_rate_wrong(self, sc: Scenario, inv: Invoice, items: list[Item]) -> None:
+        """У рядку надруковано чужу ставку ПДВ (наприклад, 23% замість 0% на масло)."""
+        items = self.ensure_item(inv, items, sc.product)
+        correct = self.rebuild(inv, items)
+        n = self.line_no(correct, sc.product)
+        lines = [ln.model_copy() for ln in correct.lines]
+        expected = lines[n - 1].vat_rate
+        lines[n - 1] = lines[n - 1].model_copy(update={"vat_rate": sc.rate})
+        bad = self.sim.with_totals(correct.model_copy(update={"lines": lines}))
+        self.replace(inv, bad)
+        self.record(
+            sc,
+            bad,
+            correct,
+            n,
+            self.texts(
+                sc.kind,
+                expected=self.L.rate(expected),
+                product=self.sim.ds.product(sc.product).name,
+                rate=self.L.rate(sc.rate),
+            ),
         )

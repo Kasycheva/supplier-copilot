@@ -6,38 +6,44 @@ GET /api/catalog  — постачальники, об'єкти, товари, �
 
 from __future__ import annotations
 
-from typing import Annotated
+from fastapi import APIRouter
 
-import psycopg
-from fastapi import APIRouter, Depends, HTTPException
-
+from supplier_copilot.api.deps import ScopeDep, SettingsDep, connect
 from supplier_copilot.company import company_profile
-from supplier_copilot.config import Settings, get_settings
 from supplier_copilot.invoices import browse
 
 router = APIRouter(tags=["meta"])
-SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 @router.get("/api/config")
-def config(settings: SettingsDep) -> dict:
-    company = company_profile(settings.dataset)
+def config(settings: SettingsDep, scope: ScopeDep) -> dict:
+    company = scope.company
+    datasets = [settings.dataset, *(d for d in settings.datasets if d != settings.dataset)]
     return {
         "environment": settings.environment,
         "allow_uploads": settings.allow_uploads,
         "contact_url": settings.contact_url,
-        "dataset": settings.dataset,
+        "dataset": scope.dataset,
         "company": company.short_name,
+        "language": company.language,
         "currency": company.currency,
         "currency_symbol": company.currency_symbol,
         "vat_rate": str(company.vat_rate),
-        "datasets": [{"code": settings.dataset, "company": company.short_name, "ready": True}],
+        "vat_by_line": company.vat_by_line,
+        "period": {"start": company.period.start.isoformat(), "end": company.period.end.isoformat()},
+        "datasets": [
+            {
+                "code": d,
+                "company": company_profile(d).short_name,
+                "language": company_profile(d).language,
+                "currency": company_profile(d).currency,
+            }
+            for d in datasets
+        ],
     }
 
 
 @router.get("/api/catalog")
-def catalog(settings: SettingsDep) -> dict:
-    if settings.database_url_app is None:
-        raise HTTPException(503, "База не налаштована")
-    with psycopg.connect(settings.database_url_app.get_secret_value()) as conn:
+def catalog(scope: ScopeDep) -> dict:
+    with connect(scope) as conn:
         return browse.catalog(conn)

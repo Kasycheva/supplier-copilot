@@ -6,11 +6,33 @@
 
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
+
+
+def _plain_number(value: Any) -> Any:
+    """Число, яке модель могла написати з валютою чи відсотком: '€36.16', '23%', '1,150.00', '1 150,00'.
+
+    Лише відкидає зайві символи й розділювачі тисяч; сума не змінюється.
+    """
+    if not isinstance(value, str):
+        return value
+    text = re.sub(r"[^\d,.\-]", "", value)
+    if "," in text and "." in text:  # останній розділювач — десятковий, інший — тисяч
+        decimal = "," if text.rfind(",") > text.rfind(".") else "."
+        thousands = "." if decimal == "," else ","
+        text = text.replace(thousands, "").replace(decimal, ".")
+    elif "," in text:
+        head, _, tail = text.rpartition(",")
+        text = f"{head.replace(',', '')}.{tail}" if len(tail) <= 2 else text.replace(",", "")
+    return text
+
+
+Number = Annotated[Decimal, BeforeValidator(_plain_number)]
 
 
 class ExtractedLine(BaseModel):
@@ -20,9 +42,12 @@ class ExtractedLine(BaseModel):
     )
     written_name: str = Field(description="Найменування точно як написано в накладній")
     unit: str = Field(description="Одиниця виміру як написано (кг, шт, мішок...); для знижки — порожньо")
-    qty: Decimal = Field(description="Кількість; для знижки 1")
-    price: Decimal = Field(description="Ціна без ПДВ за одиницю; для знижки дорівнює сумі")
-    amount: Decimal = Field(description="Сума рядка без ПДВ точно як надрукована (навіть якщо з помилкою)")
+    qty: Number = Field(description="Кількість; для знижки 1")
+    price: Number = Field(description="Ціна без ПДВ за одиницю; для знижки дорівнює сумі")
+    amount: Number = Field(description="Сума рядка без ПДВ точно як надрукована (навіть якщо з помилкою)")
+    vat_rate: Number | None = Field(
+        default=None, description="Ставка ПДВ рядка у відсотках, якщо в накладній є така колонка; інакше null"
+    )
 
 
 class ExtractedInvoice(BaseModel):
@@ -35,9 +60,9 @@ class ExtractedInvoice(BaseModel):
     delivery_to: str = Field(description="Текст поля 'Доставка' (об'єкт і адреса)")
     contract_ref: str | None = Field(default=None, description="Текст поля 'Підстава' (договір)")
     lines: list[ExtractedLine]
-    subtotal: Decimal = Field(description="Разом без ПДВ; якщо ПДВ немає — загальна сума")
-    vat: Decimal = Field(description="Сума ПДВ; 0, якщо ПДВ не вказано")
-    total: Decimal = Field(description="Всього до сплати")
+    subtotal: Number = Field(description="Разом без ПДВ; якщо ПДВ немає — загальна сума")
+    vat: Number = Field(description="Сума ПДВ; 0, якщо ПДВ не вказано")
+    total: Number = Field(description="Всього до сплати")
     vat_shown: bool = Field(description="Чи є в документі рядок з ПДВ")
 
 

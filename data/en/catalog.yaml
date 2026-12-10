@@ -1,0 +1,302 @@
+# Directory: categories, groups and items.
+# synonyms: how different suppliers write the item on invoices (the basis of name normalisation).
+#
+# VAT rates (Ireland): the company standard rate is 23% (company.yaml).
+# A category, group or item may set its own vat_rate; the closest one applies (item → group → category → company).
+#   0%    basic foodstuffs: flour, dairy, eggs, sugar, yeast, seeds and plain nuts, fruit fillings
+#   13.5% flour-based bakery products (frozen bake-off croissants)
+#   23%   chocolate and confectionery, packaging, cleaning and other non-food goods
+
+categories:
+  - code: RAW
+    name: Ingredients
+    vat_rate: "0"
+    groups:
+      - {code: FLOUR, name: Flour and grains}
+      - {code: DAIRY, name: Dairy and eggs}
+      - {code: SWEET, name: Sugar and sweet ingredients}
+      - {code: YEAST, name: Yeast and baking aids}
+      - {code: FILLING, name: Fillings}
+      - {code: SEEDS, name: Seeds and nuts}
+      - {code: BAKEOFF, name: Bake-off products, vat_rate: "13.5"}
+  - code: PACK
+    name: Packaging
+    groups:
+      - {code: BAGS, name: Bags}
+      - {code: BOXES, name: Boxes and boards}
+      - {code: CUPS, name: Cups and lids}
+      - {code: LABELS, name: Labels}
+  - code: HOUSE
+    name: Cleaning and hygiene
+    groups:
+      - {code: CLEAN, name: Detergents and disinfectants}
+      - {code: PAPER, name: Paper goods}
+      - {code: PROTECT, name: Protective wear}
+  - code: CONSUM
+    name: Production consumables
+    groups:
+      - {code: WRAP, name: Baking paper and film}
+      - {code: FORMS, name: Cases and release agents}
+
+products:
+  # --- Flour and grains ---
+  - code: FLR-WH-HG
+    name: Strong white bread flour, 25 kg
+    group: FLOUR
+    unit: bag
+    synonyms: ["Strong white flour 25kg", "Bread flour strong white, 25 kg sack", "Str. white flour (25 kg)"]
+  - code: FLR-WH-1
+    name: Plain white flour, 25 kg
+    group: FLOUR
+    unit: bag
+    synonyms: ["Plain white flour 25kg", "Flour plain white 25 kg"]
+  - code: FLR-RYE
+    name: Wholemeal rye flour, 25 kg
+    group: FLOUR
+    unit: bag
+    synonyms: ["Wholemeal rye flour 25kg", "Rye flour wholemeal"]
+  - code: FLR-WG
+    name: Wholemeal wheat flour, 25 kg
+    group: FLOUR
+    unit: bag
+    synonyms: ["Wholemeal flour 25kg"]
+  - code: OAT
+    name: Rolled oats, 25 kg
+    group: FLOUR
+    unit: bag
+    synonyms: ["Rolled oats 25kg", "Porridge oats"]
+  # --- Seeds and nuts ---
+  - code: SEED-SUN
+    name: Sunflower seeds, hulled
+    group: SEEDS
+    unit: kg
+    synonyms: ["Sunflower seeds hulled", "Sunflower kernels"]
+  - code: SESAME
+    name: White sesame seeds
+    group: SEEDS
+    unit: kg
+    synonyms: ["Sesame seeds white hulled", "Sesame white"]
+  - code: FLAX
+    name: Linseed
+    group: SEEDS
+    unit: kg
+    synonyms: ["Linseed brown", "Flaxseed"]
+  - code: WALNUT
+    name: Walnut kernels
+    group: SEEDS
+    unit: kg
+    synonyms: ["Walnut kernels light halves", "Walnuts shelled"]
+  # --- Dairy and eggs ---
+  - code: MILK
+    name: Whole milk 3.5%
+    group: DAIRY
+    unit: L
+    synonyms: ["Milk whole 3.5%", "Fresh milk 3.5% 1L"]
+  - code: CREAM
+    name: Fresh cream 38%
+    group: DAIRY
+    unit: L
+    synonyms: ["Fresh cream 38% 1L", "Cream 38%"]
+  - code: BUTTER
+    name: Unsalted butter 82%
+    group: DAIRY
+    unit: kg
+    synonyms: ["Butter unsalted 82% block", "Unsalted butter 82%"]
+  - code: COTTAGE
+    name: Cream cheese
+    group: DAIRY
+    unit: kg
+    synonyms: ["Cream cheese full fat", "Cream cheese 2kg tub"]
+  - code: SOURCREAM
+    name: Crème fraîche
+    group: DAIRY
+    unit: kg
+    synonyms: ["Creme fraiche 2kg", "Crème fraîche 30%"]
+  - code: EGGS
+    name: Free-range eggs, large
+    group: DAIRY
+    unit: each
+    synonyms: ["Eggs free range L", "Large eggs (tray of 30)"]
+  # --- Sugar and sweet ingredients ---
+  - code: SUGAR
+    name: Caster sugar, 25 kg
+    group: SWEET
+    unit: bag
+    synonyms: ["Caster sugar 25kg", "Sugar caster 25 kg sack"]
+  - code: POWDER
+    name: Icing sugar
+    group: SWEET
+    unit: kg
+    synonyms: ["Icing sugar", "Icing sugar 1kg"]
+  - code: CHOC
+    name: Dark chocolate drops 54%
+    group: SWEET
+    unit: kg
+    vat_rate: "23"          # chocolate is standard-rated
+    synonyms: ["Dark choc drops 54%", "Chocolate chips dark 54%"]
+  - code: COCOA
+    name: Cocoa powder, alkalised
+    group: SWEET
+    unit: kg
+    synonyms: ["Cocoa powder alk.", "Cocoa powder 10-12%"]
+  - code: RAISIN
+    name: Golden sultanas
+    group: SWEET
+    unit: kg
+    synonyms: ["Sultanas golden", "Golden raisins"]
+  - code: HONEY
+    name: Irish honey
+    group: SWEET
+    unit: kg
+    synonyms: ["Honey Irish blossom", "Blossom honey"]
+  # --- Fillings ---
+  - code: FILL-CHERRY
+    name: Bake-stable cherry filling
+    group: FILLING
+    unit: kg
+    synonyms: ["Cherry filling bake stable", "Bakestable cherry fill"]
+  - code: FILL-APPLE
+    name: Bake-stable apple filling
+    group: FILLING
+    unit: kg
+    synonyms: ["Apple filling bake stable", "Bakestable apple fill"]
+  - code: FILL-ALMOND
+    name: Almond frangipane
+    group: FILLING
+    unit: kg
+    synonyms: ["Frangipane almond", "Almond filling"]
+  # --- Yeast and baking aids ---
+  - code: YEAST
+    name: Fresh yeast
+    group: YEAST
+    unit: kg
+    synonyms: ["Fresh bakers yeast", "Yeast fresh 1kg"]
+  - code: YEAST-DRY
+    name: Instant dried yeast, 500 g
+    group: YEAST
+    unit: pack
+    synonyms: ["Dried yeast 500g", "Instant yeast 0.5kg"]
+  - code: IMPROVER
+    name: Bread improver
+    group: YEAST
+    unit: kg
+    synonyms: ["Bread improver", "Dough improver"]
+  - code: BAKPOWDER
+    name: Baking powder
+    group: YEAST
+    unit: kg
+    synonyms: ["Baking powder", "Raising agent"]
+  - code: SALT
+    name: Fine sea salt
+    group: YEAST
+    unit: kg
+    synonyms: ["Sea salt fine", "Salt fine"]
+  # --- Bake-off products ---
+  - code: CROISSANT
+    name: Butter croissant, frozen, box of 60
+    group: BAKEOFF
+    unit: box
+    synonyms: ["Croissant all butter frozen x60", "Butter croissant 60 pcs"]
+  # --- Packaging ---
+  - code: BAG-BREAD
+    name: Paper bread bag
+    group: BAGS
+    unit: each
+    synonyms: ["Paper bag for bread", "Kraft bread bag"]
+  - code: BAG-HANDLE
+    name: Paper carrier bag with handles
+    group: BAGS
+    unit: each
+    synonyms: ["Kraft carrier bag w/handle", "Paper bag with handles"]
+  - code: BOX-CAKE
+    name: Cake box 30×30 cm
+    group: BOXES
+    unit: each
+    synonyms: ["Cake box 30x30", "Cake box 300×300"]
+  - code: BOX-PASTRY
+    name: Pastry box with window
+    group: BOXES
+    unit: each
+    synonyms: ["Pastry box windowed", "Patisserie box with window"]
+  - code: BOARD-CAKE
+    name: Gold cake board, 28 cm
+    group: BOXES
+    unit: each
+    synonyms: ["Cake board gold 28cm", "Gold board d28"]
+  - code: CUP-250
+    name: Paper cup 250 ml
+    group: CUPS
+    unit: each
+    synonyms: ["Paper cup 250ml", "Cup 8oz"]
+  - code: LID-250
+    name: Lid for 250 ml cup
+    group: CUPS
+    unit: each
+    synonyms: ["Lid for 8oz cup", "Lid 80mm"]
+  - code: LABEL
+    name: Thermal label 58×40, roll
+    group: LABELS
+    unit: roll
+    synonyms: ["Thermal labels 58x40", "Labels 58*40"]
+  # --- Cleaning and hygiene ---
+  - code: DETERGENT
+    name: Washing-up liquid, 5 L
+    group: CLEAN
+    unit: can
+    synonyms: ["Washing up liquid 5L", "Dish detergent 5 L"]
+  - code: DISINFECT
+    name: Disinfectant spray, 1 L
+    group: CLEAN
+    unit: bottle
+    synonyms: ["Disinfectant 1L", "Sanitiser spray 1 L"]
+  - code: OVEN-CLEANER
+    name: Oven cleaner, 1 L
+    group: CLEAN
+    unit: bottle
+    synonyms: ["Oven cleaner 1L", "Heavy duty oven cleaner"]
+  - code: SPONGE
+    name: Scourer sponges, pack of 10
+    group: CLEAN
+    unit: pack
+    synonyms: ["Sponge scourer 10pk", "Scourers x10"]
+  - code: NAPKINS
+    name: Paper napkins, pack of 100
+    group: PAPER
+    unit: pack
+    synonyms: ["Napkins paper 100pk", "Serviettes 100"]
+  - code: TOWELS
+    name: Paper towel rolls
+    group: PAPER
+    unit: roll
+    synonyms: ["Paper towel roll", "Hand towel rolls"]
+  - code: TRASHBAG
+    name: Refuse sacks 120 L, roll
+    group: PAPER
+    unit: roll
+    synonyms: ["Refuse sacks 120L", "Bin bags 120 L"]
+  - code: GLOVES
+    name: Nitrile gloves, box of 100
+    group: PROTECT
+    unit: box
+    synonyms: ["Nitrile gloves 100pk", "Gloves nitrile x100"]
+  # --- Production consumables ---
+  - code: PARCHMENT
+    name: Baking paper, roll
+    group: WRAP
+    unit: roll
+    synonyms: ["Baking parchment roll", "Greaseproof paper roll"]
+  - code: FILM
+    name: Cling film, 300 m
+    group: WRAP
+    unit: roll
+    synonyms: ["Cling film 300m", "Catering film 300 m"]
+  - code: CAPSULES
+    name: Paper muffin cases, box of 1000
+    group: FORMS
+    unit: box
+    synonyms: ["Muffin cases 1000pk", "Paper baking cases"]
+  - code: SPRAY-OIL
+    name: Release spray for tins
+    group: FORMS
+    unit: each
+    synonyms: ["Release spray", "Non-stick spray"]

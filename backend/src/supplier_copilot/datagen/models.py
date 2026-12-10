@@ -22,6 +22,14 @@ class Period(BaseModel):
     end: date
 
 
+class PhotoPlan(BaseModel):
+    """Які накладні «сфотографувати» для перевірки розпізнавання моделлю."""
+
+    flagged_supplier: str  # одна накладна з розбіжністю від цього постачальника
+    suppliers: list[str]  # по одній накладній без розбіжностей від кожного
+    month: int  # місяць, з якого беруться накладні без розбіжностей
+
+
 class Company(BaseModel):
     code: str
     name: str
@@ -30,24 +38,28 @@ class Company(BaseModel):
     city: str
     currency: str
     currency_symbol: str
-    vat_rate: Decimal
-    edrpou: str
+    vat_rate: Decimal  # основна ставка ПДВ; окремі групи й товари можуть мати свою (catalog.yaml)
+    vat_by_line: bool = False  # ставки різні: у накладній колонка ставки й ПДВ окремо за кожною ставкою
+    edrpou: str  # реєстраційний код компанії (в Україні — ЄДРПОУ)
     iban: str
     director: str
     period: Period
     seed: int
     locations: list[Location]
+    photos: PhotoPlan | None = None
 
 
 class Group(BaseModel):
     code: str
     name: str
+    vat_rate: Decimal | None = None  # None — як у категорії
 
 
 class Category(BaseModel):
     code: str
     name: str
     groups: list[Group]
+    vat_rate: Decimal | None = None  # None — основна ставка компанії
 
 
 class Product(BaseModel):
@@ -56,6 +68,7 @@ class Product(BaseModel):
     group: str
     unit: str
     synonyms: list[str] = Field(default_factory=list)
+    vat_rate: Decimal | None = None  # None — як у групи
 
 
 class Catalog(BaseModel):
@@ -130,6 +143,7 @@ class Supplier(BaseModel):
     terms_v2: dict  # лише відмінності від v1; повні умови дає terms(version)
     spec: list[SpecItem]
     price_notices: list[PriceNotice] = Field(default_factory=list)
+    accent: tuple[int, int, int] = (80, 80, 80)  # фірмовий колір у шапці документів (RGB)
 
     def terms(self, version: int) -> Terms:
         if version == 1:
@@ -152,6 +166,7 @@ class Scenario(BaseModel):
         "short_delivery",
         "wrong_item",
         "not_ordered",
+        "vat_rate_wrong",
     ]
     title: str
     supplier: str
@@ -166,6 +181,7 @@ class Scenario(BaseModel):
     delta: Decimal | None = None
     invoiced_qty: Decimal | None = None
     actual_qty: Decimal | None = None
+    rate: Decimal | None = None  # vat_rate_wrong: яку ставку помилково надруковано
 
 
 class Dataset(BaseModel):
@@ -183,6 +199,22 @@ class Dataset(BaseModel):
     def location(self, code: str) -> Location:
         return next(loc for loc in self.company.locations if loc.code == code)
 
+    def group_rate(self, group_code: str) -> Decimal:
+        """Ставка ПДВ групи: своя, інакше категорії, інакше основна ставка компанії."""
+        for cat in self.catalog.categories:
+            for g in cat.groups:
+                if g.code == group_code:
+                    for rate in (g.vat_rate, cat.vat_rate):
+                        if rate is not None:  # 0 — теж ставка, тому не «or»
+                            return rate
+                    return self.company.vat_rate
+        raise KeyError(group_code)
+
+    def product_rate(self, code: str) -> Decimal:
+        """Ставка ПДВ товару: своя, інакше групи (і далі вгору)."""
+        p = self.product(code)
+        return p.vat_rate if p.vat_rate is not None else self.group_rate(p.group)
+
 
 # ---------- Згенеровані документи ----------
 
@@ -195,6 +227,7 @@ class InvoiceLine(BaseModel):
     price: Decimal  # без ПДВ
     amount: Decimal  # як надруковано (може містити закладену помилку)
     kind: Literal["goods", "discount", "delivery"] = "goods"
+    vat_rate: Decimal  # ставка ПДВ рядка, %
 
 
 class Invoice(BaseModel):
@@ -243,7 +276,7 @@ class Discrepancy(BaseModel):
     act_number: str | None = None
     expected: str  # як має бути
     actual: str  # як у документі
-    overpayment: Decimal  # переплата з ПДВ, грн
+    overpayment: Decimal  # переплата з ПДВ, у валюті компанії
 
 
 class ContractChange(BaseModel):

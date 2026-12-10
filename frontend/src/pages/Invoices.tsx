@@ -14,7 +14,7 @@ const PAGE = 25
 
 export function Invoices({ id, config, params }: { id: string | null; config: AppConfig | null; params: URLSearchParams }) {
   const { t } = useI18n()
-  if (id) return <InvoiceCard id={id} />
+  if (id) return <InvoiceCard id={id} byLine={config?.vat_by_line ?? false} />
   return (
     <>
       <PageHead title={t('invoices.title')} subtitle={t('invoices.subtitle')} />
@@ -123,7 +123,9 @@ function InvoiceList({ initialIssues }: { initialIssues: boolean }) {
 
 // ---------- картка ----------
 
-function InvoiceCard({ id }: { id: string }) {
+function InvoiceCard({ id, byLine }: { id: string; byLine: boolean }) {
+  // Колонки: № | як написано | товар | к-сть | ціна | [ставка ПДВ] | сума
+  const widths = byLine ? [5, 27, 19, 11, 12, 10, 16] : [5, 33, 22, 12, 14, 14]
   const { t, lang } = useI18n()
   const inv = useApi<InvoiceDetail>(`/api/invoices/${id}`)
   return (
@@ -152,12 +154,13 @@ function InvoiceCard({ id }: { id: string }) {
                 <table className="t">
                   <thead>
                     <tr>
-                      <th scope="col" style={{ width: '5%' }}>№</th>
-                      <th scope="col" style={{ width: '33%' }}>{lang === 'uk' ? 'Як у накладній' : 'As written'}</th>
-                      <th scope="col" style={{ width: '22%' }}>{t('invoices.product')}</th>
-                      <th scope="col" className="r" style={{ width: '12%' }}>{t('invoices.qty')}</th>
-                      <th scope="col" className="r" style={{ width: '14%' }}>{t('invoices.price')}</th>
-                      <th scope="col" className="r" style={{ width: '14%' }}>{t('common.amount')}</th>
+                      <th scope="col" style={{ width: `${widths[0]}%` }}>№</th>
+                      <th scope="col" style={{ width: `${widths[1]}%` }}>{lang === 'uk' ? 'Як у накладній' : 'As written'}</th>
+                      <th scope="col" style={{ width: `${widths[2]}%` }}>{t('invoices.product')}</th>
+                      <th scope="col" className="r" style={{ width: `${widths[3]}%` }}>{t('invoices.qty')}</th>
+                      <th scope="col" className="r" style={{ width: `${widths[4]}%` }}>{t('invoices.price')}</th>
+                      {byLine && <th scope="col" className="r" style={{ width: `${widths[5]}%` }}>{t('invoices.vatRate')}</th>}
+                      <th scope="col" className="r" style={{ width: `${widths[widths.length - 1]}%` }}>{t('common.amount')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -173,15 +176,20 @@ function InvoiceCard({ id }: { id: string }) {
                           </td>
                           <td className="r num">{l.kind === 'goods' ? `${amount(l.qty, lang, Number(l.qty) % 1 ? 1 : 0)} ${l.unit}` : ''}</td>
                           <td className="r num">{l.kind === 'goods' ? amount(l.price, lang) : ''}</td>
+                          {byLine && (
+                            <td className="r num">
+                              {l.vat_rate === null ? '' : `${amount(l.vat_rate, lang, Number(l.vat_rate) % 1 ? 1 : 0)}%`}
+                            </td>
+                          )}
                           <td className="r num">{amount(l.amount, lang)}</td>
                         </tr>
                       )
                     })}
                   </tbody>
                   <tfoot>
-                    <tr><td><br /></td><th scope="row">{t('invoices.subtotal')}</th><td><br /></td><td><br /></td><td><br /></td><td className="r num">{amount(d.subtotal, lang)}</td></tr>
-                    <tr><td><br /></td><th scope="row">{t('invoices.vat')}</th><td><br /></td><td><br /></td><td><br /></td><td className="r num">{amount(d.vat, lang)}</td></tr>
-                    <tr><td><br /></td><th scope="row">{t('invoices.total')}</th><td><br /></td><td><br /></td><td><br /></td><td className="r num" style={{ fontWeight: 700 }}>{amount(d.total, lang)}</td></tr>
+                    <tr><td><br /></td><th scope="row">{t('invoices.subtotal')}</th><td><br /></td><td><br /></td><td><br /></td>{byLine && <td><br /></td>}<td className="r num">{amount(d.subtotal, lang)}</td></tr>
+                    <tr><td><br /></td><th scope="row">{t('invoices.vat')}</th><td><br /></td><td><br /></td><td><br /></td>{byLine && <td><br /></td>}<td className="r num">{amount(d.vat, lang)}</td></tr>
+                    <tr><td><br /></td><th scope="row">{t('invoices.total')}</th><td><br /></td><td><br /></td><td><br /></td>{byLine && <td><br /></td>}<td className="r num" style={{ fontWeight: 700 }}>{amount(d.total, lang)}</td></tr>
                   </tfoot>
                 </table>
               </div>
@@ -196,7 +204,7 @@ function InvoiceCard({ id }: { id: string }) {
                   <div className="small"><span className="muted">{t('findings.actual')}:</span> {f.actual}</div>
                   <div className="num bad" style={{ fontWeight: 700 }}>{t('findings.overpayment')}: {amount(f.overpayment, lang)}</div>
                   <div className="small" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                    {f.clause_no && <span className="muted">{d.contract_number} · {f.clause_no === 'Додаток 1' ? f.clause_no : `п. ${f.clause_no}`}</span>}
+                    {f.clause_no && <span className="muted">{d.contract_number} · {/^\d+(\.\d+)*$/.test(f.clause_no) ? t('contracts.clause', { n: f.clause_no }) : f.clause_no}</span>}
                     {f.act_number && <DocLink id={f.act_document_id} title={t('invoices.act', { n: f.act_number })}>{t('invoices.act', { n: f.act_number })}</DocLink>}
                   </div>
                 </article>

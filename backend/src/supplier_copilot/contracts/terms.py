@@ -1,6 +1,7 @@
 """Умови договору у вигляді чисел — для звірки накладних кодом.
 
 Витягуються з тексту пунктів правилами (регулярними виразами) для знайомого шаблону договору.
+Вирази — у мовному пакеті (data/lang/<мова>.yaml, розділ parse.terms), а не в коді.
 Кожна умова зберігає номер пункту, з якого взята, — щоб висновок звірки посилався на договір.
 Для незнайомого шаблону договору правила повернуть порожні значення; тоді умови треба витягувати
 моделлю зі structured output (як накладні з фото) — це наступний крок, якщо з'явиться такий клієнт.
@@ -8,10 +9,11 @@
 
 from __future__ import annotations
 
-import re
 from decimal import Decimal
 
 from pydantic import BaseModel
+
+from supplier_copilot.lang import Lang
 
 
 class Discount(BaseModel):
@@ -36,33 +38,36 @@ class ContractTerms(BaseModel):
     vat_clause: str | None = None  # пункт «Ціни у Специфікації зазначені з / без ПДВ»
 
 
-def _amount(text: str) -> Decimal:
-    return Decimal(text.replace(" ", "").replace(" ", "").replace(",", "."))
-
-
-def extract_terms(clauses: list[dict]) -> ContractTerms:
+def extract_terms(clauses: list[dict], L: Lang) -> ContractTerms:
     """clauses — [{"clause_no": "3.1", "body": "…"}]."""
+
+    def rx(name: str):
+        return L.rx(f"parse.terms.{name}")
+
     t = ContractTerms()
     for c in clauses:
         body, no = c["body"], c["clause_no"]
-        if m := re.search(r"протягом (\d+) банківськ", body):
-            t.payment_days, t.payment_clause = int(m.group(1)), no
-        if "Доставка здійснюється за рахунок Постачальника" in body:
+        if m := rx("payment_days").search(body):
+            t.payment_days, t.payment_clause = int(m.group("n")), no
+        if rx("delivery_always_free").search(body):
             t.delivery_always_free, t.delivery_clause = True, no
-        if m := re.search(r"Доставка безкоштовна при сумі поставки від ([\d\s ]+,\d{2})", body):
-            t.delivery_free_from, t.delivery_clause = _amount(m.group(1)), no
-            if fee := re.search(r"вартість доставки становить ([\d\s ]+,\d{2})", body):
-                t.delivery_fee = _amount(fee.group(1))
-        if m := re.search(r"Мінімальна сума однієї поставки становить ([\d\s ]+,\d{2})", body):
-            t.min_order, t.min_order_clause = _amount(m.group(1)), no
-        if m := re.search(r"від (\d+) одиниць товару групи «(.+?)».*?знижку ([\d,]+)%", body):
+        if m := rx("delivery_free_from").search(body):
+            t.delivery_free_from, t.delivery_clause = L.parse_amount(m.group("amount")), no
+            if fee := rx("delivery_fee").search(body):
+                t.delivery_fee = L.parse_amount(fee.group("amount"))
+        if m := rx("min_order").search(body):
+            t.min_order, t.min_order_clause = L.parse_amount(m.group("amount")), no
+        if m := rx("discount").search(body):
             t.discount = Discount(
-                percent=_amount(m.group(3)), min_units=int(m.group(1)), group_name=m.group(2), clause_no=no
+                percent=L.parse_amount(m.group("percent")),
+                min_units=int(m.group("units")),
+                group_name=m.group("group"),
+                clause_no=no,
             )
-        if m := re.search(r"змінити ціни.*?не пізніше ніж за (\d+)", body):
-            t.price_change_notice_days, t.price_clause = int(m.group(1)), no
-        if "Ціни у Специфікації зазначені" in body or "не є платником ПДВ" in body:
+        if m := rx("price_notice").search(body):
+            t.price_change_notice_days, t.price_clause = int(m.group("n")), no
+        if rx("vat_clause").search(body):
             t.vat_clause = no
-        if "Ціни є незмінними" in body:
+        if rx("price_fixed").search(body):
             t.price_clause = no
     return t

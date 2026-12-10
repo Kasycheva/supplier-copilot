@@ -67,9 +67,33 @@
 | `004_ingest` | схема `graph` для пауз, файл документа в базі, спосіб зіставлення рядка |
 | `005_contracts` | `vector(768)` + індекс HNSW для пунктів договорів, результати порівнянь |
 | `006_reconciliation` | умови договору у вигляді чисел, знайдені розбіжності, вітрина `agent.findings` |
+| `007_vat_rates` | ставка ПДВ у товару (`core.products.vat_rate`) і в рядка накладної (`core.invoice_lines.vat_rate`), вітрини оновлено |
+| `008_findings_comment` | опис вітрини розбіжностей: одна розбіжність може займати кілька рядків, кількість рахується за накладними |
+
+## База на набір даних
+
+Кожен набір (`data/<набір>/`) має власну базу в тому самому проєкті Neon. Ролі `sc_app`, `sc_agent`, `sc_limits` є на рівні кластера, тому спільні для всіх баз; змінюється лише ім'я бази в адресі підключення.
+
+| Налаштування | Значення |
+|---|---|
+| `DATASET` | набір за замовчуванням (`ua`) |
+| `DATASETS` | набори, між якими можна перемикатися (`["ua","en"]`) |
+| `DATASET_DATABASES` | імена баз для наборів, що мають окрему базу (`{"en":"supplier_copilot_en"}`); набір без запису використовує основну базу з рядків підключення |
+
+Створення бази: `CREATE DATABASE` від імені власника (поза транзакцією), потім ті самі міграції й завантаження довідників. Лічильники лімітів завжди в основній базі, тому ліміт запитань спільний для наборів.
 
 ```bash
 cd backend
-uv run python -X utf8 -m supplier_copilot.db setup    # roles → migrate → checkpoints → seed → status
+uv run python -X utf8 -m supplier_copilot.db setup --dataset en   # roles → database → migrate → checkpoints → seed → status
+uv run python -X utf8 -m supplier_copilot.invoices load en
+uv run python -X utf8 -m supplier_copilot.contracts load en
+uv run python -X utf8 -m supplier_copilot.analytics reconcile en
+```
+
+Запити до API вибирають набір заголовком `X-Dataset` (або параметром `?dataset=` для посилань на документи); без нього береться `DATASET`.
+
+```bash
+cd backend
+uv run python -X utf8 -m supplier_copilot.db setup    # roles → database → migrate → checkpoints → seed → status
 uv run python -X utf8 -m supplier_copilot.db status
 ```

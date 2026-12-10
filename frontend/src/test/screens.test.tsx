@@ -2,10 +2,12 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App'
-import { config, findings, mockFetch, overview, spend } from './fixtures'
+import { config, configEn, examples, findings, mockFetch, overview, spend } from './fixtures'
+import { setDataset } from '../dataset'
 
 beforeEach(() => {
   localStorage.clear()
+  setDataset(null)
   window.location.hash = ''
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -49,10 +51,11 @@ describe('Агент', () => {
     window.location.hash = '#/agent'
     const fetchMock = mockFetch({
       '/api/config': config,
+      '/api/agent/examples': examples,
       '/api/agent/ask': {
         question: 'q', language: 'uk', route: 'contracts', answer: 'Протягом 10 банківських днів.',
         sources: [{ kind: 'clause', ref: 'ЗО-12/2025 ред.2 п.3.1' }], sql: null, rows: [],
-        hits: [{ supplier_code: 'ZO', contract_number: 'ЗО-12/2025', version: 2, clause_no: '3.1', body: 'Покупець оплачує протягом 10 банківських днів.' }],
+        hits: [{ supplier_code: 'ZO', contract_number: 'ЗО-12/2025', version: 2, clause_no: '3.1', ref: 'ЗО-12/2025 ред.2 п.3.1', body: 'Покупець оплачує протягом 10 банківських днів.' }],
         grounded: true, unverified_numbers: [], seconds: 2.1,
       },
     })
@@ -67,7 +70,7 @@ describe('Агент', () => {
 
   it('повідомляє про ліміт запитань зрозумілим текстом', async () => {
     window.location.hash = '#/agent'
-    mockFetch({ '/api/config': config, '/api/agent/ask': () => new Response(JSON.stringify({ detail: 'limit' }), { status: 429 }) })
+    mockFetch({ '/api/config': config, '/api/agent/examples': examples, '/api/agent/ask': () => new Response(JSON.stringify({ detail: 'limit' }), { status: 429 }) })
     render(<App />)
     await userEvent.click(await screen.findByRole('button', { name: 'Which supplier is not a VAT payer?' }))
     expect(await screen.findByText('Ліміт запитань на годину вичерпано. Спробуйте пізніше.')).toBeInTheDocument()
@@ -101,5 +104,46 @@ describe('Накладні — приклад', () => {
     expect(within(table).getByText(/точний збіг/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Підтвердити' })).toBeDisabled()
     expect(screen.getByText('Це приклад: рішення не зберігається.')).toBeInTheDocument()
+  })
+})
+
+describe('Набір даних', () => {
+  it('перемикає набір: запити йдуть із заголовком X-Dataset, суми — у валюті набору', async () => {
+    const fetchMock = mockFetch({
+      '/api/config': (init?: RequestInit) =>
+        new Response(JSON.stringify(new Headers(init?.headers).get('X-Dataset') === 'en' ? configEn : config)),
+      '/api/analytics/overview': { ...overview, under_question: '860.30', purchases_total: '157540.16' },
+      '/api/analytics/spend': spend,
+      '/api/analytics/findings': findings,
+    })
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ember & Rye' }))
+    const tile = await screen.findByText('In question, incl. VAT')
+    expect(normal(tile.parentElement!.textContent)).toContain('€860.30')
+    expect(localStorage.getItem('dataset')).toBe('en')
+    expect(localStorage.getItem('lang')).toBe('en')
+    const sent = fetchMock.mock.calls
+      .filter(([url]) => String(url) === '/api/analytics/overview')
+      .map(([, init]) => new Headers(init?.headers).get('X-Dataset'))
+    expect(sent).toContain('en')
+  })
+})
+
+describe('Огляд по об\'єкту', () => {
+  it('запитує дані лише за вибраним об\'єктом', async () => {
+    const catalog = { suppliers: [], locations: [{ code: 'CEN', name: 'Ваш Хліб Центральний' }, { code: 'DNP', name: 'Ваш Хліб Дніпровський' }], products: [], months: [] }
+    const fetchMock = mockFetch({
+      '/api/config': config,
+      '/api/catalog': catalog,
+      '/api/analytics/overview': overview,
+      '/api/analytics/spend': spend,
+      '/api/analytics/findings': findings,
+    })
+    render(<App />)
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: "Об'єкт" }), 'DNP')
+    await screen.findByText('Під питанням, з ПДВ')
+    const urls = fetchMock.mock.calls.map(([url]) => String(url))
+    expect(urls).toContain('/api/analytics/overview?location=DNP')
+    expect(urls).toContain('/api/analytics/findings?location=DNP')
   })
 })

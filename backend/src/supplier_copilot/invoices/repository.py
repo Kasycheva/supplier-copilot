@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime
+from decimal import Decimal
 
 import psycopg
 
@@ -20,8 +21,8 @@ def load_catalog(conn: psycopg.Connection) -> Catalog:
         code: {"id": lid, "name": name} for lid, code, name in conn.execute("SELECT id, code, name FROM core.locations")
     }
     products = {
-        code: {"id": pid, "name": name, "unit": unit}
-        for pid, code, name, unit in conn.execute("SELECT id, code, name, unit FROM core.products")
+        code: {"id": pid, "name": name, "unit": unit, "vat_rate": rate}
+        for pid, code, name, unit, rate in conn.execute("SELECT id, code, name, unit, vat_rate FROM core.products")
     }
     synonyms = [
         Synonym(key=key, product_code=pcode, supplier_code=scode)
@@ -63,7 +64,7 @@ def find_same_number(conn: psycopg.Connection, supplier_id: int, number: str) ->
         " WHERE supplier_id = %s AND number = %s AND status = 'confirmed'",
         (supplier_id, number),
     ).fetchall()
-    return [{"id": r[0], "invoice_date": r[1].isoformat(), "total": str(r[2])} for r in rows]
+    return [{"id": r[0], "invoice_date": r[1], "total": r[2]} for r in rows]
 
 
 def contract_for(conn: psycopg.Connection, supplier_id: int, on: datetime | object) -> int | None:
@@ -85,10 +86,26 @@ def save_invoice(
     location_code: str,
     document_id: int | None,
     status: str,
+    standard_rate: Decimal,
 ) -> int:
-    """Записує накладну й рядки однією транзакцією."""
+    """Записує накладну й рядки однією транзакцією.
+
+    Ставка ПДВ рядка: як надрукована; якщо колонки ставки немає — ставка товару, інакше основна ставка компанії.
+    """
     supplier_id = catalog.suppliers[supplier_code]["id"]
     by_line = {m.line_no: m for m in matches}
+
+    def product_code(line_no: int) -> str | None:
+        m = by_line.get(line_no)
+        return m.product_code if m else None
+
+    def rate(ln) -> Decimal:
+        if ln.vat_rate is not None:
+            return ln.vat_rate
+        code = product_code(ln.line_no)
+        product_rate = catalog.products[code]["vat_rate"] if code else None
+        return product_rate if product_rate is not None else standard_rate
+
     with conn.transaction():
         invoice_id = conn.execute(
             "INSERT INTO core.invoices (number, invoice_date, supplier_id, location_id, contract_id, document_id,"
@@ -112,21 +129,20 @@ def save_invoice(
         with conn.cursor() as cur:
             cur.executemany(
                 "INSERT INTO core.invoice_lines (invoice_id, line_no, kind, written_name, product_id, unit,"
-                " qty, price, amount, match_method) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " qty, price, amount, match_method, vat_rate) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 [
                     (
                         invoice_id,
                         ln.line_no,
                         ln.kind,
                         ln.written_name,
-                        catalog.products[by_line[ln.line_no].product_code]["id"]
-                        if by_line.get(ln.line_no) and by_line[ln.line_no].product_code
-                        else None,
+                        catalog.products[product_code(ln.line_no)]["id"] if product_code(ln.line_no) else None,
                         ln.unit,
                         ln.qty,
                         ln.price,
                         ln.amount,
                         by_line[ln.line_no].method if by_line.get(ln.line_no) else None,
+                        rate(ln),
                     )
                     for ln in invoice.lines
                 ],

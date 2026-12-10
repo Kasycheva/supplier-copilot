@@ -11,11 +11,10 @@ from fastapi.testclient import TestClient
 from langgraph.checkpoint.postgres import PostgresSaver
 
 from supplier_copilot.api.main import app
-from supplier_copilot.config import Settings, get_settings
+from supplier_copilot.config import DATA_ROOT, Settings, get_settings
 from supplier_copilot.datagen.loader import load_dataset
 from supplier_copilot.datagen.pdf import render_invoice
 from supplier_copilot.datagen.simulate import Simulator
-from supplier_copilot.db.admin import DATA_ROOT
 
 settings = Settings()
 needs_db = pytest.mark.skipif(settings.database_url_app is None, reason="немає підключення до бази в backend/.env")

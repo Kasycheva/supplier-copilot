@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+DATA_ROOT = BACKEND_DIR.parent / "data"  # набори даних клієнтів і мовні пакети
 
 
 class Settings(BaseSettings):
@@ -25,7 +26,11 @@ class Settings(BaseSettings):
     app_name: str = "Supplier Intelligence Copilot"
     environment: str = "local"  # local | demo
     allow_uploads: bool = True  # у публічній версії вимкнено
-    dataset: str = "ua"  # набір даних клієнта: data/<dataset>/ (профіль компанії, довідники)
+    dataset: str = "ua"  # набір за замовчуванням: data/<dataset>/ (профіль компанії, довідники)
+    datasets: list[str] = ["ua"]  # набори, між якими можна перемикатися в інтерфейсі (JSON: ["ua","en"])
+    # Кожен набір — окрема база в тому самому проєкті Neon (JSON: {"en":"copilot_en"}).
+    # Набору немає в списку — база з рядка підключення як є.
+    dataset_databases: dict[str, str] = {}
     max_upload_mb: int = 10
     contact_url: str | None = None  # кнопка «Хочу так на моїх документах»: mailto:, сайт; порожньо — прихована
     agent_requests_per_hour: int = 30  # запитань агентові з однієї адреси на годину

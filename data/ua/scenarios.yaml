@@ -42,6 +42,7 @@ discrepancies:
     title: Знижку за обсяг не надано
     supplier: ZO
     locations: [DNP, OBL]
+    product: FLR-WH-HG      # чим доповнити поставку до порогу знижки
     from: 2026-05-04
     to: 2026-05-22
 

@@ -1,17 +1,7 @@
 import { useState, type FormEvent } from 'react'
-import { ApiError, post, type AgentReply } from '../api'
+import { ApiError, post, useApi, type AgentReply } from '../api'
 import { PageHead } from '../components/Layout'
 import { useI18n, type Key } from '../i18n'
-
-// Приклади — з еталонних запитань (data/ua/questions.yaml): на них перевірено, що відповіді правильні
-const EXAMPLES = [
-  'Де ми переплачуємо найбільше і скільки всього під питанням?',
-  'Який строк оплати зараз у договорі із Зерновим Обрієм?',
-  'У кого вигідніше купувати паперові пакети для хліба, якщо рахувати, скільки ми реально платимо?',
-  'Which supplier is not a VAT payer?',
-  'Can Цукрова Пристань raise prices without our consent?',
-  'Hvor mye brukte vi på emballasje i mars 2026, uten MVA?',
-]
 
 type Entry = { question: string; reply?: AgentReply; error?: string }
 
@@ -20,6 +10,8 @@ export function Agent({ params }: { params: URLSearchParams }) {
   const [question, setQuestion] = useState(params.get('q') ?? '')
   const [entries, setEntries] = useState<Entry[]>([])
   const [busy, setBusy] = useState(false)
+  // Приклади — з еталонних запитань набору даних (на них перевірено, що відповіді правильні)
+  const examples = useApi<string[]>('/api/agent/examples').data ?? []
 
   const ask = (q: string) => {
     const text = q.trim()
@@ -55,7 +47,7 @@ export function Agent({ params }: { params: URLSearchParams }) {
         <div>
           <div className="small muted" style={{ marginBottom: 8 }}>{t('agent.examples')}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {EXAMPLES.map((q) => (
+            {examples.map((q) => (
               <button key={q} type="button" className="chip" disabled={busy} onClick={() => ask(q)}>{q}</button>
             ))}
           </div>
@@ -94,7 +86,7 @@ function AnswerCard({ entry }: { entry: Entry }) {
               <div className="small muted" style={{ marginBottom: 6 }}>{t('agent.sources')}</div>
               <div className="sources">
                 {reply.sources.map((s) => {
-                  const clause = reply.hits.find((h) => `${h.contract_number} ред.${h.version} п.${h.clause_no}` === s.ref)
+                  const clause = reply.hits.find((h) => h.ref === s.ref)
                   return clause ? (
                     <details key={s.ref} style={{ flex: '1 1 100%' }}>
                       <summary>{s.ref}</summary>
@@ -114,7 +106,7 @@ function AnswerCard({ entry }: { entry: Entry }) {
               {reply.rows.length > 0 && <RowsTable rows={reply.rows.slice(0, 10)} />}
               {!reply.sql && reply.hits.map((h) => (
                 <div key={`${h.contract_number}-${h.version}-${h.clause_no}`} className="quote" style={{ marginTop: 8 }}>
-                  <div className="small muted">{h.contract_number} ред.{h.version} п.{h.clause_no}</div>
+                  <div className="small muted">{h.ref}</div>
                   {h.body}
                 </div>
               ))}

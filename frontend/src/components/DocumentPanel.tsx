@@ -1,5 +1,6 @@
 // Панель праворуч: відкриває документ-джерело (накладну, акт, договір), не залишаючи сторінку.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { withDataset } from '../dataset'
 import { useI18n } from '../i18n'
 import { DocumentContext, useOpenDocument, type Doc } from './documents'
 
@@ -22,7 +23,7 @@ function DocumentPanel({ doc, onClose }: { doc: Doc; onClose: () => void }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-  const url = `/api/documents/${doc.id}`
+  const url = withDataset(`/api/documents/${doc.id}`)
   return (
     <>
       <div className="drawer-backdrop" onClick={onClose} aria-hidden="true" />

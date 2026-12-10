@@ -59,7 +59,10 @@ button, input, select { font: inherit; }
 .nav a:hover { background: #1e293b; color: #fff; }
 .nav a[aria-current='page'] { background: #1e293b; color: #fff; font-weight: 600; }
 .nav-bottom { margin-top: 24px; padding: 0 12px; display: flex; flex-direction: column; gap: 12px; }
+.nav-group { display: flex; flex-direction: column; gap: 6px; }
+.nav-label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #94a3b8; }
 .lang { display: flex; gap: 6px; }
+.lang.datasets { flex-wrap: wrap; }
 .lang button {
   min-height: 44px; flex: 1; border-radius: 8px; border: 1px solid #334155;
   background: transparent; color: var(--nav-text); font-weight: 600; font-size: 13px; cursor: pointer;

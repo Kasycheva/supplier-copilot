@@ -9,5 +9,8 @@ export function kindLabel(t: (k: Key) => string, kind: string): string {
 
 /** «ТОВ «Вершкова Ферма»» → «Вершкова Ферма»: у таблицях юридична форма не потрібна. */
 export function shortName(name: string): string {
-  return name.replace(/^(ТОВ|ФОП|ПП|АТ|LLC|Ltd\.?)\s+/u, '').replace(/^[«"](.*)[»"]$/u, '$1')
+  return name
+    .replace(/^(ТОВ|ФОП|ПП|АТ|LLC|Ltd\.?)\s+/u, '')
+    .replace(/^[«"](.*)[»"]$/u, '$1')
+    .replace(/,?\s+(Co\.\s+)?(Ltd\.?|Limited|LLC|Inc\.?)$/iu, '')
 }

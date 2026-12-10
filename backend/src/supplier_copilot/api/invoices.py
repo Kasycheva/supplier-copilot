@@ -15,8 +15,7 @@ import uuid
 from contextlib import contextmanager
 from typing import Annotated
 
-import psycopg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, HTTPException, Query, Request, UploadFile
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
@@ -24,27 +23,29 @@ from pydantic import BaseModel
 
 from supplier_copilot import limits
 from supplier_copilot.api.agent import _client_ip
-from supplier_copilot.company import vat_rate
-from supplier_copilot.config import Settings, get_settings
-from supplier_copilot.db.admin import DATA_ROOT
+from supplier_copilot.api.deps import ScopeDep, connect
+from supplier_copilot.config import DATA_ROOT
 from supplier_copilot.invoices import browse
 from supplier_copilot.invoices import repository as repo
 from supplier_copilot.invoices.graph import Deps, build_graph, review_payload
 from supplier_copilot.invoices.schemas import ReviewDecision
+from supplier_copilot.scope import Scope
 
 router = APIRouter(prefix="/api/invoices", tags=["invoices"])
 ALLOWED = {"application/pdf", "image/jpeg", "image/png"}
 
 
+def deps_for(scope: Scope, conn) -> Deps:
+    return Deps(
+        conn=conn, catalog=repo.load_catalog(conn), settings=scope.settings, company=scope.company, lang=scope.lang
+    )
+
+
 @contextmanager
-def _graph(settings: Settings):
+def _graph(scope: Scope):
     """Граф зі збереженням пауз у Postgres. Два підключення: для LangGraph (свої вимоги) і для даних."""
-    if settings.database_url_app is None:
-        raise HTTPException(503, "База не налаштована")
-    url = settings.database_url_app.get_secret_value()
-    with PostgresSaver.from_conn_string(url) as checkpointer, psycopg.connect(url, autocommit=True) as conn:
-        deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=vat_rate(settings.dataset))
-        yield build_graph(deps, checkpointer=checkpointer), conn
+    with connect(scope, autocommit=True) as conn, PostgresSaver.from_conn_string(scope.url("app")) as checkpointer:
+        yield build_graph(deps_for(scope, conn), checkpointer=checkpointer), conn
 
 
 def _answer(thread_id: str, result) -> dict:
@@ -55,14 +56,12 @@ def _answer(thread_id: str, result) -> dict:
     return {"thread_id": thread_id, "status": state["status"], "invoice_id": state.get("invoice_id")}
 
 
-SettingsDep = Annotated[Settings, Depends(get_settings)]
-
-
 @router.post("")
-def upload_invoice(file: UploadFile, settings: SettingsDep) -> dict:
+def upload_invoice(file: UploadFile, scope: ScopeDep) -> dict:
     # Звичайна (не async) функція: усередині довгі операції з базою та моделлю,
     # FastAPI виконає її в окремому потоці й не заблокує інші запити
     # Перевірка на сервері, а не лише прихована кнопка в інтерфейсі
+    settings = scope.settings
     if not settings.allow_uploads:
         raise HTTPException(403, "Завантаження документів на цьому сервері вимкнено")
     if file.content_type not in ALLOWED:
@@ -71,7 +70,7 @@ def upload_invoice(file: UploadFile, settings: SettingsDep) -> dict:
     if len(content) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(413, f"Файл більший за {settings.max_upload_mb} МБ")
 
-    with _graph(settings) as (graph, conn):
+    with _graph(scope) as (graph, conn):
         doc_id, existed = repo.store_document(conn, content, file.filename or "upload", file.content_type, "invoice")
         if existed:
             row = conn.execute("SELECT id FROM core.invoices WHERE document_id = %s", (doc_id,)).fetchone()
@@ -84,8 +83,8 @@ def upload_invoice(file: UploadFile, settings: SettingsDep) -> dict:
 
 
 @router.get("/review/{thread_id}")
-def get_review(thread_id: str, settings: SettingsDep) -> dict:
-    with _graph(settings) as (graph, _conn):
+def get_review(thread_id: str, scope: ScopeDep) -> dict:
+    with _graph(scope) as (graph, _conn):
         snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
         if not snapshot.values:
             raise HTTPException(404, "Такого завантаження немає")
@@ -100,10 +99,10 @@ def get_review(thread_id: str, settings: SettingsDep) -> dict:
 
 
 @router.post("/review/{thread_id}")
-def decide(thread_id: str, decision: ReviewDecision, settings: SettingsDep) -> dict:
-    if not settings.allow_uploads:
+def decide(thread_id: str, decision: ReviewDecision, scope: ScopeDep) -> dict:
+    if not scope.settings.allow_uploads:
         raise HTTPException(403, "Завантаження документів на цьому сервері вимкнено")
-    with _graph(settings) as (graph, _conn):
+    with _graph(scope) as (graph, _conn):
         config = {"configurable": {"thread_id": thread_id}}
         snapshot = graph.get_state(config)
         if not snapshot.values or not snapshot.next:
@@ -115,15 +114,9 @@ def decide(thread_id: str, decision: ReviewDecision, settings: SettingsDep) -> d
 # ---------- перегляд ----------
 
 
-def _read_conn(settings: Settings) -> psycopg.Connection:
-    if settings.database_url_app is None:
-        raise HTTPException(503, "База не налаштована")
-    return psycopg.connect(settings.database_url_app.get_secret_value())
-
-
 @router.get("")
 def list_invoices(
-    settings: SettingsDep,
+    scope: ScopeDep,
     supplier: str | None = None,
     location: str | None = None,
     month: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
@@ -131,16 +124,16 @@ def list_invoices(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> dict:
-    with _read_conn(settings) as conn:
+    with connect(scope) as conn:
         return browse.list_invoices(
             conn, supplier=supplier, location=location, month=month, only_issues=only_issues, limit=limit, offset=offset
         )
 
 
 @router.get("/samples")
-def samples(settings: SettingsDep) -> list[dict]:
+def samples(scope: ScopeDep) -> list[dict]:
     """Готові приклади для прогону без запису в базу."""
-    return [{"key": k, **{f: v for f, v in s.items() if f != "path"}} for k, s in _samples(settings).items()]
+    return [{"key": k, **{f: v for f, v in s.items() if f != "path"}} for k, s in _samples(scope).items()]
 
 
 class DemoRun(BaseModel):
@@ -148,20 +141,18 @@ class DemoRun(BaseModel):
 
 
 @router.post("/demo-run")
-def demo_run(body: DemoRun, request: Request, settings: SettingsDep) -> dict:
+def demo_run(body: DemoRun, request: Request, scope: ScopeDep) -> dict:
     """Прогін готового прикладу через граф до паузи. Рішення не буде — у базу нічого не пишеться."""
-    sample = _samples(settings).get(body.sample)
+    settings = scope.settings
+    sample = _samples(scope).get(body.sample)
     if sample is None:
         raise HTTPException(404, "Такого прикладу немає")
     if sample["kind"] == "photo":  # фото розпізнає модель — рахуємо в ліміт запитань
         allowed, _ = limits.take(limits.client_key(_client_ip(request), settings), settings)
         if not allowed:
             raise HTTPException(429, "Ліміт запитів на годину вичерпано. Спробуйте пізніше.")
-    if settings.database_url_app is None:
-        raise HTTPException(503, "База не налаштована")
-    with psycopg.connect(settings.database_url_app.get_secret_value(), autocommit=True) as conn:
-        deps = Deps(conn=conn, catalog=repo.load_catalog(conn), settings=settings, vat_rate=vat_rate(settings.dataset))
-        graph = build_graph(deps, checkpointer=InMemorySaver())
+    with connect(scope, autocommit=True) as conn:
+        graph = build_graph(deps_for(scope, conn), checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": f"demo-{uuid.uuid4()}"}}
         try:
             result = graph.invoke({"demo_path": str(sample["path"]), "auto_confirm": False}, config, version="v2")
@@ -172,9 +163,9 @@ def demo_run(body: DemoRun, request: Request, settings: SettingsDep) -> dict:
     return {"status": "review", "demo": True, "review": review_payload(result)}
 
 
-def _samples(settings: Settings) -> dict[str, dict]:
+def _samples(scope: Scope) -> dict[str, dict]:
     """Приклади з готового набору: де помилку видно вже під час завантаження, і одне фото."""
-    out = DATA_ROOT / settings.dataset / "generated"
+    out = DATA_ROOT / scope.dataset / "generated"
     expected = json.loads((out / "expected" / "discrepancies.json").read_text(encoding="utf-8"))
     by_kind = {d["kind"]: d for d in expected}
     result: dict[str, dict] = {}
@@ -182,6 +173,7 @@ def _samples(settings: Settings) -> dict[str, dict]:
         ("arithmetic", "arithmetic_error"),
         ("vat_non_payer", "vat_non_payer"),
         ("non_contract", "non_contract_item"),
+        ("vat_rate", "vat_rate_wrong"),
     ):
         if kind in by_kind:
             d = by_kind[kind]
@@ -203,8 +195,8 @@ def _samples(settings: Settings) -> dict[str, dict]:
 
 
 @router.get("/{invoice_id}")
-def invoice(invoice_id: int, settings: SettingsDep) -> dict:
-    with _read_conn(settings) as conn:
+def invoice(invoice_id: int, scope: ScopeDep) -> dict:
+    with connect(scope) as conn:
         result = browse.invoice_detail(conn, invoice_id)
     if result is None:
         raise HTTPException(404, "Накладну не знайдено")

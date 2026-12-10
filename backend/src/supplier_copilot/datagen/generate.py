@@ -99,13 +99,18 @@ def generate(data_dir: Path, *, photos: bool = True) -> dict:
 
     # Фото: кілька різних постачальників, зокрема накладна з розбіжністю
     photo_files = []
-    if photos:
+    plan = company.photos
+    if photos and plan:
         rng = random.Random(company.seed + 1)
         flagged = {d.invoice_file for d in result.discrepancies}
-        picks = [next(i for i in result.invoices if i.file in flagged and i.supplier == "ZO")]
-        for code in ("VF", "CP", "PS", "PM", "CZ"):
+        picks = [next(i for i in result.invoices if i.file in flagged and i.supplier == plan.flagged_supplier)]
+        for code in plan.suppliers:
             picks.append(
-                next(i for i in result.invoices if i.supplier == code and i.file not in flagged and i.date.month == 4)
+                next(
+                    i
+                    for i in result.invoices
+                    if i.supplier == code and i.file not in flagged and i.date.month == plan.month
+                )
             )
         for inv in picks[:PHOTO_COUNT]:
             name = Path(inv.file).stem + ".jpg"

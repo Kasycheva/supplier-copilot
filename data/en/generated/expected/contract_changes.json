@@ -1,0 +1,392 @@
+[
+  {
+    "supplier": "GM",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "payment terms",
+    "clause_v1": "3.1",
+    "clause_v2": "3.1",
+    "quote_v1": "The Buyer shall pay for each delivery within 14 business days of the delivery date.",
+    "quote_v2": "The Buyer shall pay for each delivery within 10 business days of the delivery date."
+  },
+  {
+    "supplier": "GM",
+    "change": "added",
+    "assessment": "good",
+    "topic": "volume discount",
+    "clause_v1": null,
+    "clause_v2": "6.1",
+    "quote_v1": null,
+    "quote_v2": "For deliveries of 10 units or more of goods in the \"Flour and grains\" group in a single delivery, the Supplier grants a discount of 3% on goods of that group. The discount is shown as a separate line on the invoice."
+  },
+  {
+    "supplier": "GM",
+    "change": "renumbered",
+    "assessment": "neutral",
+    "topic": "section \"Liability\" renumbered",
+    "clause_v1": "6",
+    "clause_v2": "7",
+    "quote_v1": null,
+    "quote_v2": null
+  },
+  {
+    "supplier": "GM",
+    "change": "renumbered",
+    "assessment": "neutral",
+    "topic": "section \"Force majeure\" renumbered",
+    "clause_v1": "7",
+    "clause_v2": "8",
+    "quote_v1": null,
+    "quote_v2": null
+  },
+  {
+    "supplier": "GM",
+    "change": "renumbered",
+    "assessment": "neutral",
+    "topic": "section \"Term of the agreement\" renumbered",
+    "clause_v1": "8",
+    "clause_v2": "9",
+    "quote_v1": null,
+    "quote_v2": null
+  },
+  {
+    "supplier": "GM",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Strong white bread flour, 25 kg (price incl. VAT 24.50 → 26.20)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Strong white flour 25kg — 24.50",
+    "quote_v2": "Strong white flour 25kg — 26.20"
+  },
+  {
+    "supplier": "GM",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Plain white flour, 25 kg (price incl. VAT 19.80 → 21.00)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Plain white flour 25kg — 19.80",
+    "quote_v2": "Plain white flour 25kg — 21.00"
+  },
+  {
+    "supplier": "GM",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Wholemeal wheat flour, 25 kg (price incl. VAT 22.40 → 23.60)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Wholemeal flour 25kg — 22.40",
+    "quote_v2": "Wholemeal flour 25kg — 23.60"
+  },
+  {
+    "supplier": "GM",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Sunflower seeds, hulled (price incl. VAT 3.10 → 3.30)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Sunflower seeds hulled — 3.10",
+    "quote_v2": "Sunflower seeds hulled — 3.30"
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "good",
+    "topic": "payment terms",
+    "clause_v1": "3.1",
+    "clause_v2": "3.1",
+    "quote_v1": "The Buyer shall pay for each delivery within 7 business days of the delivery date.",
+    "quote_v2": "The Buyer shall pay for each delivery within 14 business days of the delivery date."
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "quantity claims period",
+    "clause_v1": "5.1",
+    "clause_v2": "5.1",
+    "quote_v1": "Goods are checked for quantity on delivery. Any shortfall is recorded in a discrepancy report. Claims as to quantity are accepted within 3 calendar days of delivery.",
+    "quote_v2": "Goods are checked for quantity on delivery. Any shortfall is recorded in a discrepancy report. Claims as to quantity are accepted within 1 calendar day of delivery."
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Whole milk 3.5% (price incl. VAT 1.12 → 1.18)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Milk whole 3.5% — 1.12",
+    "quote_v2": "Milk whole 3.5% — 1.18"
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Fresh cream 38% (price incl. VAT 4.90 → 5.20)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Fresh cream 38% 1L — 4.90",
+    "quote_v2": "Fresh cream 38% 1L — 5.20"
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Unsalted butter 82% (price incl. VAT 7.80 → 8.40)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Butter unsalted 82% block — 7.80",
+    "quote_v2": "Butter unsalted 82% block — 8.40"
+  },
+  {
+    "supplier": "CD",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Free-range eggs, large (price incl. VAT 0.24 → 0.26)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Eggs free range L — 0.24",
+    "quote_v2": "Eggs free range L — 0.26"
+  },
+  {
+    "supplier": "HS",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "supplier price changes",
+    "clause_v1": "2.2",
+    "clause_v2": "2.2",
+    "quote_v1": "Prices are fixed for the term of this version of the Agreement.",
+    "quote_v2": "The Supplier may change prices by notifying the Buyer in writing no later than 10 calendar days before the date of the change."
+  },
+  {
+    "supplier": "HS",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "delivery charge",
+    "clause_v1": "4.2",
+    "clause_v2": "4.2",
+    "quote_v1": "Delivery is free for deliveries of €250.00 excl. VAT or more. Below that amount the delivery charge is €20.00 excl. VAT.",
+    "quote_v2": "Delivery is free for deliveries of €400.00 excl. VAT or more. Below that amount the delivery charge is €20.00 excl. VAT."
+  },
+  {
+    "supplier": "HS",
+    "change": "changed",
+    "assessment": "good",
+    "topic": "price: Caster sugar, 25 kg (price incl. VAT 27.50 → 27.00)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Caster sugar 25kg — 27.50",
+    "quote_v2": "Caster sugar 25kg — 27.00"
+  },
+  {
+    "supplier": "HS",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Fresh yeast (price incl. VAT 2.95 → 3.05)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Fresh bakers yeast — 2.95",
+    "quote_v2": "Fresh bakers yeast — 3.05"
+  },
+  {
+    "supplier": "BS",
+    "change": "changed",
+    "assessment": "good",
+    "topic": "payment terms",
+    "clause_v1": "3.1",
+    "clause_v2": "3.1",
+    "quote_v1": "The Buyer shall pay for each delivery within 7 business days of the delivery date.",
+    "quote_v2": "The Buyer shall pay for each delivery within 14 business days of the delivery date."
+  },
+  {
+    "supplier": "BS",
+    "change": "added",
+    "assessment": "bad",
+    "topic": "minimum delivery value",
+    "clause_v1": null,
+    "clause_v2": "4.3",
+    "quote_v1": null,
+    "quote_v2": "The minimum value of a single delivery is €150.00 excl. VAT."
+  },
+  {
+    "supplier": "BS",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Fresh yeast (price incl. VAT 2.80 → 3.10)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Yeast fresh 1kg — 2.80",
+    "quote_v2": "Yeast fresh 1kg — 3.10"
+  },
+  {
+    "supplier": "BS",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Butter croissant, frozen, box of 60 (price incl. VAT 27.24 → 28.94)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Croissant all butter frozen x60 — 24.00",
+    "quote_v2": "Croissant all butter frozen x60 — 25.50"
+  },
+  {
+    "supplier": "KP",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "delivery charge",
+    "clause_v1": "4.2",
+    "clause_v2": "4.2",
+    "quote_v1": "Delivery is at the Supplier's expense.",
+    "quote_v2": "Delivery is free for deliveries of €150.00 excl. VAT or more. Below that amount the delivery charge is €12.00 excl. VAT."
+  },
+  {
+    "supplier": "KP",
+    "change": "added",
+    "assessment": "good",
+    "topic": "late delivery penalty",
+    "clause_v1": null,
+    "clause_v2": "6.2",
+    "quote_v1": null,
+    "quote_v2": "For late delivery the Supplier pays a penalty of 0.1% of the value of the goods not delivered for each day of delay."
+  },
+  {
+    "supplier": "KP",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Cake box 30×30 cm",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Cake box 30x30 — 0.85",
+    "quote_v2": "Cake box 30x30 — 0.92"
+  },
+  {
+    "supplier": "KP",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Pastry box with window",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Pastry box windowed — 0.62",
+    "quote_v2": "Pastry box windowed — 0.68"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "VAT in prices",
+    "clause_v1": "2.1",
+    "clause_v2": "2.1",
+    "quote_v1": "Prices in the Price Schedule include VAT at the rate applicable to each item.",
+    "quote_v2": "Prices in the Price Schedule exclude VAT. VAT is charged in addition at the rate applicable to each item."
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "quality claims period",
+    "clause_v1": "5.2",
+    "clause_v2": "5.2",
+    "quote_v1": "Claims as to quality are accepted within 5 working days of delivery.",
+    "quote_v2": "Claims as to quality are accepted within 2 working days of delivery."
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "neutral",
+    "topic": "force majeure",
+    "clause_v1": "7.1",
+    "clause_v2": "7.1",
+    "quote_v1": "The Parties are released from liability for failure to perform their obligations if it results from circumstances of force majeure confirmed by a competent authority.",
+    "quote_v2": "Where circumstances of force majeure, confirmed by a competent authority, occur, the Party unable to perform its obligations is released from liability for such non-performance."
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Washing-up liquid, 5 L (price incl. VAT 9.20 → 9.72)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Washing up liquid 5L — 9.20",
+    "quote_v2": "Washing up liquid 5L — 7.90"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Disinfectant spray, 1 L (price incl. VAT 6.40 → 6.52)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Disinfectant 1L — 6.40",
+    "quote_v2": "Disinfectant 1L — 5.30"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Nitrile gloves, box of 100 (price incl. VAT 7.90 → 8.12)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Nitrile gloves 100pk — 7.90",
+    "quote_v2": "Nitrile gloves 100pk — 6.60"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Paper napkins, pack of 100 (price incl. VAT 2.10 → 2.15)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Napkins paper 100pk — 2.10",
+    "quote_v2": "Napkins paper 100pk — 1.75"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Paper towel rolls (price incl. VAT 2.60 → 2.64)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Paper towel roll — 2.60",
+    "quote_v2": "Paper towel roll — 2.15"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Refuse sacks 120 L, roll (price incl. VAT 3.40 → 3.44)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Refuse sacks 120L — 3.40",
+    "quote_v2": "Refuse sacks 120L — 2.80"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Baking paper, roll (price incl. VAT 14.50 → 14.64)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Baking parchment roll — 14.50",
+    "quote_v2": "Baking parchment roll — 11.90"
+  },
+  {
+    "supplier": "BW",
+    "change": "changed",
+    "assessment": "bad",
+    "topic": "price: Cling film, 300 m (price incl. VAT 16.80 → 16.97)",
+    "clause_v1": "Schedule 1",
+    "clause_v2": "Schedule 1",
+    "quote_v1": "Cling film 300m — 16.80",
+    "quote_v2": "Cling film 300m — 13.80"
+  },
+  {
+    "supplier": "BW",
+    "change": "added",
+    "assessment": "neutral",
+    "topic": "price schedule item: Scourer sponges, pack of 10",
+    "clause_v1": null,
+    "clause_v2": "Schedule 1",
+    "quote_v1": null,
+    "quote_v2": "Sponge scourer 10pk — 1.40"
+  }
+]

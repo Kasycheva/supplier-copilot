@@ -8,10 +8,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 
 from supplier_copilot.datagen.models import ContractChange, Dataset, Supplier, Terms
-from supplier_copilot.datagen.money import fmt_money, fmt_qty, money
+from supplier_copilot.datagen.money import money
+from supplier_copilot.lang import get_lang
 
 
 @dataclass
@@ -35,6 +37,7 @@ class SpecRow:
     name: str
     unit: str
     price: Decimal
+    vat_rate: Decimal
 
 
 @dataclass
@@ -49,125 +52,65 @@ class Contract:
         return next((c for s in self.sections for c in s.clauses if c.key == key), None)
 
 
-_SINGULAR = {"календарних": "календарного", "робочих": "робочого", "банківських": "банківського"}
-
-
-def _days(n: int, kind: str = "календарних") -> str:
-    """«протягом 14 календарних днів», але «протягом 1 календарного дня» (і 21, 31)."""
-    if n % 10 == 1 and n % 100 != 11:
-        return f"{n} {_SINGULAR[kind]} дня"
-    return f"{n} {kind} днів"
-
-
 def build_contract(ds: Dataset, supplier: Supplier, version: int) -> Contract:
+    """Текст договору з умов. Формулювання — з мовного пакета (data/lang/<мова>.yaml)."""
     t = supplier.terms(version)
     company = ds.company
+    L = get_lang(company.language)
     cur = company.currency_symbol
-    rate = fmt_qty(company.vat_rate)
+    rate = L.rate(company.vat_rate)
+
+    def clause(key: str, **values) -> Clause:
+        return Clause(key, L.t(f"contract.clauses.{key}", **values))
+
+    def section(key: str, clauses: list[Clause]) -> Section:
+        return Section(key, L.t(f"contract.sections.{key}"), clauses)
+
     sections: list[Section] = []
+    locations = "; ".join(L.t("contract.location", name=loc.name, address=loc.address) for loc in company.locations)
+    sections.append(section("subject", [clause("subject.main"), clause("subject.locations", locations=locations)]))
 
-    sections.append(
-        Section(
-            "subject",
-            "Предмет договору",
-            [
-                Clause(
-                    "subject.main",
-                    "Постачальник зобов'язується поставляти, а Покупець — приймати та оплачувати товар "
-                    "згідно зі Специфікацією (Додаток 1), що є невід'ємною частиною цього Договору.",
-                ),
-                Clause(
-                    "subject.locations",
-                    "Поставка здійснюється на об'єкти Покупця: "
-                    + "; ".join(f"{loc.name} ({loc.address})" for loc in company.locations)
-                    + ".",
-                ),
-            ],
-        )
-    )
-
+    by_line = "_by_line" if company.vat_by_line else ""
     if not supplier.vat_payer:
-        vat_text = "Постачальник не є платником ПДВ. Ціни у Специфікації зазначені без ПДВ, ПДВ не нараховується."
+        vat = L.t("contract.clauses.price.vat_non_payer")
     elif t.prices_include_vat:
-        vat_text = f"Ціни у Специфікації зазначені з урахуванням ПДВ за ставкою {rate}%."
+        vat = L.t(f"contract.clauses.price.vat_included{by_line}", rate=rate)
     else:
-        vat_text = f"Ціни у Специфікації зазначені без ПДВ. ПДВ за ставкою {rate}% нараховується додатково."
+        vat = L.t(f"contract.clauses.price.vat_excluded{by_line}", rate=rate)
     if t.price_change == "fixed":
-        change_text = "Ціни є незмінними протягом строку дії цієї редакції Договору."
+        change = L.t("contract.clauses.price.fixed")
     else:
-        change_text = (
-            f"Постачальник має право змінити ціни на товар, письмово повідомивши Покупця "
-            f"не пізніше ніж за {_days(t.notice_days)} до дати зміни."
-        )
-    sections.append(
-        Section(
-            "price",
-            "Ціна товару",
-            [
-                Clause("price.vat", vat_text),
-                Clause("price.change", change_text),
-            ],
-        )
-    )
+        change = L.t("contract.clauses.price.notice", days=L.days(t.notice_days, "calendar"))
+    sections.append(section("price", [Clause("price.vat", vat), Clause("price.change", change)]))
 
     sections.append(
-        Section(
+        section(
             "payment",
-            "Порядок розрахунків",
-            [
-                Clause(
-                    "payment.days",
-                    f"Покупець оплачує кожну поставку протягом {_days(t.payment_days, 'банківських')} з дати поставки.",
-                ),
-                Clause(
-                    "payment.basis",
-                    "Підставою для оплати є видаткова накладна, підписана уповноваженими особами Сторін.",
-                ),
-            ],
+            [clause("payment.days", days=L.days(t.payment_days, "banking")), clause("payment.basis")],
         )
     )
 
-    delivery = [
-        Clause(
-            "delivery.schedule",
-            "Поставка здійснюється за графіком, погодженим Сторонами, транспортом Постачальника до об'єкта Покупця.",
-        )
-    ]
+    delivery = [clause("delivery.schedule")]
     if t.delivery_free_from is None:
-        delivery.append(Clause("delivery.cost", "Доставка здійснюється за рахунок Постачальника."))
+        delivery.append(Clause("delivery.cost", L.t("contract.clauses.delivery.free")))
     else:
-        delivery.append(
-            Clause(
-                "delivery.cost",
-                f"Доставка безкоштовна при сумі поставки від {fmt_money(t.delivery_free_from)} {cur} "
-                f"без ПДВ. При меншій сумі вартість доставки становить {fmt_money(t.delivery_fee)} {cur} без ПДВ.",
-            )
+        text = L.t(
+            "contract.clauses.delivery.threshold",
+            free_from=L.money(t.delivery_free_from),
+            fee=L.money(t.delivery_fee),
+            cur=cur,
         )
+        delivery.append(Clause("delivery.cost", text))
     if t.min_order is not None:
-        delivery.append(
-            Clause(
-                "delivery.min_order",
-                f"Мінімальна сума однієї поставки становить {fmt_money(t.min_order)} {cur} без ПДВ.",
-            )
-        )
-    sections.append(Section("delivery", "Умови поставки", delivery))
+        delivery.append(clause("delivery.min_order", amount=L.money(t.min_order), cur=cur))
+    sections.append(section("delivery", delivery))
 
     sections.append(
-        Section(
+        section(
             "acceptance",
-            "Приймання товару",
             [
-                Clause(
-                    "acceptance.quantity",
-                    f"Приймання за кількістю здійснюється в момент поставки. У разі розбіжностей "
-                    f"складається акт про розбіжності. Претензії щодо кількості приймаються протягом "
-                    f"{_days(t.claim_quantity_days)} з дати поставки.",
-                ),
-                Clause(
-                    "acceptance.quality",
-                    f"Претензії щодо якості товару приймаються протягом "
-                    f"{_days(t.claim_quality_days, 'робочих')} з дати поставки.",
-                ),
+                clause("acceptance.quantity", days=L.days(t.claim_quantity_days, "calendar")),
+                clause("acceptance.quality", days=L.days(t.claim_quality_days, "working")),
             ],
         )
     )
@@ -175,85 +118,46 @@ def build_contract(ds: Dataset, supplier: Supplier, version: int) -> Contract:
     if t.discount:
         group = next(g.name for c in ds.catalog.categories for g in c.groups if g.code == t.discount.group)
         sections.append(
-            Section(
+            section(
                 "discount",
-                "Знижки",
                 [
-                    Clause(
+                    clause(
                         "discount.volume",
-                        f"При поставці від {t.discount.min_units} одиниць товару групи «{group}» в одній поставці "
-                        f"Постачальник надає знижку {fmt_qty(t.discount.percent)}% на товар цієї групи. "
-                        "Знижка відображається окремим рядком у видатковій накладній.",
-                    ),
+                        min_units=t.discount.min_units,
+                        group=group,
+                        percent=L.qty(t.discount.percent),
+                    )
                 ],
             )
         )
 
-    liability = [
-        Clause(
-            "liability.general",
-            "За невиконання або неналежне виконання зобов'язань Сторони несуть "
-            "відповідальність згідно з чинним законодавством України.",
-        )
-    ]
+    liability = [clause("liability.general")]
     if t.late_penalty_percent is not None:
-        liability.append(
-            Clause(
-                "liability.penalty",
-                f"За прострочення поставки Постачальник сплачує пеню у розмірі "
-                f"{fmt_qty(t.late_penalty_percent)}% від вартості непоставленого товару за кожен день прострочення.",
-            )
-        )
-    sections.append(Section("liability", "Відповідальність сторін", liability))
+        liability.append(clause("liability.penalty", percent=L.qty(t.late_penalty_percent)))
+    sections.append(section("liability", liability))
 
-    fm = {
-        "a": "Сторони звільняються від відповідальності за невиконання зобов'язань, якщо воно сталося внаслідок "
-        "обставин непереборної сили, підтверджених Торгово-промисловою палатою України.",
-        "b": "У разі настання обставин непереборної сили (форс-мажору), засвідчених Торгово-промисловою палатою "
-        "України, Сторона, яка не може виконати зобов'язання, звільняється від відповідальності за таке невиконання.",
-    }[t.force_majeure]
-    sections.append(Section("force_majeure", "Форс-мажор", [Clause("force_majeure.text", fm)]))
+    fm = L.t(f"contract.clauses.force_majeure.{t.force_majeure}")
+    sections.append(section("force_majeure", [Clause("force_majeure.text", fm)]))
 
-    sections.append(
-        Section(
-            "term",
-            "Строк дії договору",
-            [
-                Clause(
-                    "term.validity",
-                    "Договір діє до 31.12.2026. Зміни до Договору оформлюються новою редакцією, підписаною Сторонами.",
-                ),
-            ],
-        )
-    )
+    valid_to = L.short_date(date(supplier.contract.effective_v1.year, 12, 31))
+    sections.append(section("term", [clause("term.validity", valid_to=valid_to)]))
 
-    for s_no, section in enumerate(sections, start=1):
-        section.number = str(s_no)
-        for c_no, clause in enumerate(section.clauses, start=1):
-            clause.number = f"{s_no}.{c_no}"
+    for s_no, sec in enumerate(sections, start=1):
+        sec.number = str(s_no)
+        for c_no, cl in enumerate(sec.clauses, start=1):
+            cl.number = f"{s_no}.{c_no}"
 
     spec = []
     for item in supplier.spec:
         price = item.price_v2 if version == 2 else item.price_v1
         if price is not None:
-            spec.append(SpecRow(item.product, item.name, ds.product(item.product).unit, price))
+            spec.append(
+                SpecRow(item.product, item.name, ds.product(item.product).unit, price, ds.product_rate(item.product))
+            )
     return Contract(supplier, version, t, sections, spec)
 
 
 # ---------- порівняння редакцій (еталон) ----------
-
-_TOPICS = {
-    "price.vat": "ПДВ у цінах",
-    "price.change": "зміна цін постачальником",
-    "payment.days": "строк оплати",
-    "delivery.cost": "вартість доставки",
-    "delivery.min_order": "мінімальна сума поставки",
-    "acceptance.quantity": "строк претензій за кількістю",
-    "acceptance.quality": "строк претензій за якістю",
-    "discount.volume": "знижка за обсяг",
-    "liability.penalty": "пеня за прострочення поставки",
-    "force_majeure.text": "форс-мажор",
-}
 
 
 def _assess(key: str, t1: Terms, t2: Terms, added: bool, removed: bool) -> str:
@@ -283,6 +187,9 @@ def _assess(key: str, t1: Terms, t2: Terms, added: bool, removed: bool) -> str:
 
 def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
     c1, c2 = build_contract(ds, supplier, 1), build_contract(ds, supplier, 2)
+    L = get_lang(ds.company.language)
+    topics = L.raw("contract.topics")
+    annex = L.t("contract.annex")
     changes: list[ContractChange] = []
 
     keys1 = [c.key for s in c1.sections for c in s.clauses]
@@ -297,7 +204,7 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
                 supplier=supplier.code,
                 change=kind,
                 assessment=_assess(key, c1.terms, c2.terms, kind == "added", kind == "removed"),
-                topic=_TOPICS.get(key, key),
+                topic=topics.get(key, key),
                 clause_v1=a.number if a else None,
                 clause_v2=b.number if b else None,
                 quote_v1=a.text if a else None,
@@ -315,7 +222,7 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
                     supplier=supplier.code,
                     change="renumbered",
                     assessment="neutral",
-                    topic=f"розділ «{s2.title}» перенумеровано",
+                    topic=L.t("contract.renumbered", title=s2.title),
                     clause_v1=s1.number,
                     clause_v2=s2.number,
                     quote_v1=None,
@@ -323,13 +230,14 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
                 )
             )
 
-    # Специфікація: порівнюємо ціни, приведені до ціни з ПДВ
-    rate = ds.company.vat_rate
-
-    def with_vat(price: Decimal, t: Terms) -> Decimal:
+    # Специфікація: порівнюємо ціни, приведені до ціни з ПДВ (за ставкою кожного товару)
+    def with_vat(row: SpecRow, t: Terms) -> Decimal:
         if not supplier.vat_payer or t.prices_include_vat:
-            return price
-        return money(price * (100 + rate) / 100)
+            return row.price
+        return money(row.price * (100 + row.vat_rate) / 100)
+
+    def quote(row: SpecRow) -> str:
+        return L.t("contract.spec_quote", name=row.name, price=L.money(row.price))
 
     spec1 = {r.product: r for r in c1.spec}
     spec2 = {r.product: r for r in c2.spec}
@@ -337,21 +245,21 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
         r1, r2 = spec1.get(product), spec2.get(product)
         name = ds.product(product).name
         if r1 and r2:
-            g1, g2 = with_vat(r1.price, c1.terms), with_vat(r2.price, c2.terms)
+            g1, g2 = with_vat(r1, c1.terms), with_vat(r2, c2.terms)
             if r1.price == r2.price and g1 == g2:
                 continue
             assessment = "bad" if g2 > g1 else "good" if g2 < g1 else "neutral"
-            note = f"ціна з ПДВ {fmt_money(g1)} → {fmt_money(g2)}" if supplier.vat_payer else ""
+            note = L.t("contract.price_note", old=L.money(g1), new=L.money(g2)) if supplier.vat_payer else ""
             changes.append(
                 ContractChange(
                     supplier=supplier.code,
                     change="changed",
                     assessment=assessment,
-                    topic=f"ціна: {name}" + (f" ({note})" if note else ""),
-                    clause_v1="Додаток 1",
-                    clause_v2="Додаток 1",
-                    quote_v1=f"{r1.name} — {fmt_money(r1.price)}",
-                    quote_v2=f"{r2.name} — {fmt_money(r2.price)}",
+                    topic=L.t("contract.price_topic", name=name) + (f" ({note})" if note else ""),
+                    clause_v1=annex,
+                    clause_v2=annex,
+                    quote_v1=quote(r1),
+                    quote_v2=quote(r2),
                 )
             )
         else:
@@ -361,11 +269,11 @@ def compare_contracts(ds: Dataset, supplier: Supplier) -> list[ContractChange]:
                     supplier=supplier.code,
                     change="added" if r2 else "removed",
                     assessment="neutral",
-                    topic=f"позиція специфікації: {name}",
-                    clause_v1="Додаток 1" if r1 else None,
-                    clause_v2="Додаток 1" if r2 else None,
-                    quote_v1=f"{row.name} — {fmt_money(row.price)}" if r1 else None,
-                    quote_v2=f"{row.name} — {fmt_money(row.price)}" if r2 else None,
+                    topic=L.t("contract.spec_topic", name=name),
+                    clause_v1=annex if r1 else None,
+                    clause_v2=annex if r2 else None,
+                    quote_v1=quote(row) if r1 else None,
+                    quote_v2=quote(row) if r2 else None,
                 )
             )
     return changes

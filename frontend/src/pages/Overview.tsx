@@ -1,17 +1,22 @@
-import { useApi, type Finding, type Overview as OverviewData, type SpendRow } from '../api'
+import { useState } from 'react'
+import { query, useApi, type Catalog, type Finding, type Overview as OverviewData, type SpendRow } from '../api'
 import { BarChart, HBars } from '../components/Charts'
 import { DocLink } from '../components/DocumentPanel'
 import { PageHead } from '../components/Layout'
 import { kindLabel, shortName } from '../labels'
 import { Async } from '../components/States'
-import { amount, compact, date, money, monthLabel, useI18n } from '../i18n'
+import { useCurrency } from '../currency'
+import { amount, compactMoney, date, money, monthLabel, useI18n } from '../i18n'
 import { href } from '../router'
 
 export function Overview() {
   const { t, lang } = useI18n()
-  const overview = useApi<OverviewData>('/api/analytics/overview')
-  const spend = useApi<SpendRow[]>('/api/analytics/spend?by=location')
-  const findings = useApi<Finding[]>('/api/analytics/findings')
+  const currency = useCurrency()
+  const [location, setLocation] = useState('') // '' — усі об'єкти разом
+  const catalog = useApi<Catalog>('/api/catalog')
+  const overview = useApi<OverviewData>(`/api/analytics/overview${query({ location })}`)
+  const spend = useApi<SpendRow[]>(`/api/analytics/spend${query({ by: 'location', location })}`)
+  const findings = useApi<Finding[]>(`/api/analytics/findings${query({ location })}`)
 
   return (
     <>
@@ -25,9 +30,20 @@ export function Overview() {
               invoices: o.invoices,
             })}
             action={
-              <a className="btn" href={href('agent')} style={{ color: '#fff' }}>
-                {t('overview.askAgent')}
-              </a>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <label className="field">
+                  {t('common.location')}
+                  <select value={location} onChange={(e) => setLocation(e.target.value)}>
+                    <option value="">{t('overview.allLocations')}</option>
+                    {catalog.data?.locations.map((l) => (
+                      <option key={l.code} value={l.code}>{l.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <a className="btn" href={href('agent')} style={{ color: '#fff' }}>
+                  {t('overview.askAgent')}
+                </a>
+              </div>
             }
           />
         )}
@@ -45,7 +61,7 @@ export function Overview() {
             <div className="tiles">
               <div className="tile">
                 <span className="tile-label">{t('overview.underQuestion')}</span>
-                <span className="tile-value num bad">{money(under, lang)}</span>
+                <span className="tile-value num bad">{money(under, lang, currency)}</span>
                 <span className="tile-note">{t('overview.shareOfPurchases', { pct: amount((under / total) * 100, lang) })}</span>
               </div>
               <div className="tile">
@@ -55,7 +71,7 @@ export function Overview() {
               </div>
               <div className="tile">
                 <span className="tile-label">{t('overview.purchases')}</span>
-                <span className="tile-value num">{compact(total, lang)} {lang === 'uk' ? 'грн' : 'UAH'}</span>
+                <span className="tile-value num">{compactMoney(total, lang, currency)}</span>
                 <span className="tile-note">{t('overview.purchasesNote')}</span>
               </div>
               <div className="tile">

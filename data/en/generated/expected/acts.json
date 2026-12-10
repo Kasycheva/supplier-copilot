@@ -1,0 +1,77 @@
+[
+  {
+    "number": "DR-001",
+    "date": "2026-04-07",
+    "invoice_number": "CD-00040",
+    "supplier": "CD",
+    "location": "DOC",
+    "lines": [
+      {
+        "name": "Butter unsalted 82% block",
+        "unit": "kg",
+        "invoiced_qty": "25",
+        "actual_qty": "23.4",
+        "note": "Short on delivery"
+      }
+    ],
+    "file": "acts/act-001.pdf"
+  },
+  {
+    "number": "DR-002",
+    "date": "2026-05-11",
+    "invoice_number": "GM-00113",
+    "supplier": "GM",
+    "location": "RAT",
+    "lines": [
+      {
+        "name": "Strong white flour 25kg",
+        "unit": "bag",
+        "invoiced_qty": "8",
+        "actual_qty": "0",
+        "note": "Not delivered"
+      },
+      {
+        "name": "Plain white flour, 25 kg",
+        "unit": "bag",
+        "invoiced_qty": "0",
+        "actual_qty": "8",
+        "note": "Delivered instead of the item above (substitution)"
+      }
+    ],
+    "file": "acts/act-002.pdf"
+  },
+  {
+    "number": "DR-003",
+    "date": "2026-06-08",
+    "invoice_number": "GM-00138",
+    "supplier": "GM",
+    "location": "SMI",
+    "lines": [
+      {
+        "name": "Strong white flour 25kg",
+        "unit": "bag",
+        "invoiced_qty": "10",
+        "actual_qty": "9",
+        "note": "Short on delivery"
+      }
+    ],
+    "file": "acts/act-003.pdf"
+  },
+  {
+    "number": "DR-004",
+    "date": "2026-06-11",
+    "invoice_number": "BW-00036",
+    "supplier": "BW",
+    "location": "SMI",
+    "lines": [
+      {
+        "name": "Oven cleaner 1L",
+        "unit": "bottle",
+        "invoiced_qty": "2",
+        "actual_qty": "0",
+        "note": "Not ordered, returned to the driver"
+      }
+    ],
+    "file": "acts/act-004.pdf"
+  }
+]

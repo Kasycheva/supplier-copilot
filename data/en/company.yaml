@@ -1,0 +1,38 @@
+# Company profile. For a new client, change this file and the directories next to it.
+# All companies, people and particulars are fictional.
+
+code: ember-rye
+name: Ember & Rye Bakehouse Ltd
+short_name: Ember & Rye
+language: en
+city: Dublin
+currency: EUR
+currency_symbol: "€"
+vat_rate: "23"            # standard rate, %; groups and items may have their own (catalog.yaml)
+vat_by_line: true         # rates differ by item: the invoice has a rate column and VAT per rate
+edrpou: "000000"          # company registration number (in Ireland, the CRO number)
+iban: "IE00 0000 0000 0000 0000 00"
+director: C. Hearth
+
+period:
+  start: 2026-01-01
+  end: 2026-06-30
+
+seed: 20260102            # random seed: the same seed gives the same documents
+
+locations:
+  - code: SMI
+    name: Ember & Rye Smithfield
+    address: "Smithfield Market Lane 1, Dublin 7"
+  - code: RAT
+    name: Ember & Rye Rathmines
+    address: "Upper Kiln Road 15, Dublin 6"
+  - code: DOC
+    name: Ember & Rye Docklands
+    address: "Grain Quay 8, Dublin 1"
+
+# Which invoices the generator "photographs" (checks recognition by the model)
+photos:
+  flagged_supplier: GM
+  suppliers: [CD, HS, BS, KP, BW]
+  month: 4

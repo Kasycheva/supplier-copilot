@@ -1,4 +1,8 @@
-"""Адміністрування бази: ролі, міграції, довідники. Працює за прямим рядком (DATABASE_URL_DIRECT)."""
+"""Адміністрування бази: ролі, бази наборів, міграції, довідники. Працює за прямим рядком (DATABASE_URL_DIRECT).
+
+Ролі спільні для всього проєкту Neon; кожен набір даних (data/<набір>/) може мати свою базу
+(DATASET_DATABASES у .env): тоді міграції, таблиці LangGraph і довідники створюються в ній.
+"""
 
 from __future__ import annotations
 
@@ -10,13 +14,13 @@ from urllib.parse import quote, urlparse, urlunparse
 import psycopg
 from psycopg import sql
 
-from supplier_copilot.config import BACKEND_DIR, Settings
+from supplier_copilot.config import BACKEND_DIR, DATA_ROOT, Settings
 from supplier_copilot.datagen.loader import load_dataset
 from supplier_copilot.db.envfile import set_env_values
+from supplier_copilot.scope import database_url
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 ENV_FILE = BACKEND_DIR / ".env"
-DATA_ROOT = BACKEND_DIR.parent / "data"
 
 # Роль бази → змінна .env з її рядком підключення (pooled)
 ROLES = {"sc_app": "DATABASE_URL_APP", "sc_agent": "DATABASE_URL_AGENT", "sc_limits": "DATABASE_URL_LIMITS"}
@@ -28,11 +32,36 @@ def _require(value, name: str) -> str:
     return value.get_secret_value()
 
 
-def direct_url(settings: Settings) -> str:
-    url = _require(settings.database_url_direct, "DATABASE_URL_DIRECT")
+def direct_url(settings: Settings, dataset: str | None = None, *, default_db: bool = False) -> str:
+    """Пряма адреса власника: бази набору або (default_db) основної бази з .env."""
+    _require(settings.database_url_direct, "DATABASE_URL_DIRECT")
+    url = settings.database_url_direct.get_secret_value() if default_db else database_url(settings, "direct", dataset)
     if "-pooler" in (urlparse(url).hostname or ""):
         raise SystemExit("DATABASE_URL_DIRECT вказує на pooled-адресу; для адміністрування потрібна пряма")
     return url
+
+
+def app_url(settings: Settings, dataset: str | None) -> str:
+    _require(settings.database_url_app, "DATABASE_URL_APP (спершу: roles)")
+    return database_url(settings, "app", dataset)
+
+
+# ---------- база набору ----------
+
+
+def ensure_database(settings: Settings, dataset: str) -> list[str]:
+    """Створює окрему базу набору в тому самому проєкті Neon, якщо її ще немає (CREATE DATABASE).
+
+    Набір без запису в DATASET_DATABASES живе в основній базі — тоді нічого не робимо.
+    """
+    name = settings.dataset_databases.get(dataset)
+    if not name:
+        return [f"набір {dataset}: основна база"]
+    with psycopg.connect(direct_url(settings, default_db=True), autocommit=True) as conn:  # поза транзакцією
+        if conn.execute("SELECT 1 FROM pg_database WHERE datname = %s", (name,)).fetchone():
+            return [f"набір {dataset}: база {name} є"]
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    return [f"набір {dataset}: створено базу {name}"]
 
 
 def url_for_role(base_url: str, role: str, password: str) -> str:
@@ -105,13 +134,13 @@ def _checksum(text: str) -> str:
     return hashlib.sha256(_sql_without_comments(text).encode("utf-8")).hexdigest()
 
 
-def migrate(settings: Settings) -> list[str]:
+def migrate(settings: Settings, dataset: str | None = None) -> list[str]:
     """Застосовує нові файли migrations/NNN_*.sql по черзі, кожен у своїй транзакції.
 
     Уже застосований файл міняти не можна: якщо відбиток SQL не збігається — помилка (нова зміна = новий файл).
     """
     report = []
-    with psycopg.connect(direct_url(settings)) as conn:
+    with psycopg.connect(direct_url(settings, dataset)) as conn:
         conn.execute(
             "CREATE TABLE IF NOT EXISTS public.schema_migrations ("
             " filename text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())"
@@ -152,15 +181,14 @@ DOCUMENT_TABLES = [
 ]
 
 
-def reset_documents(settings: Settings) -> list[str]:
+def reset_documents(settings: Settings, dataset: str | None = None) -> list[str]:
     """Видаляє завантажені документи й усе, що з них пораховано (накладні, договори, акти, розбіжності).
 
     Довідники (постачальники, товари, синоніми), ролі та структура бази лишаються.
     Потрібно, щоб заново завантажити перегенерований набір.
     """
-    url = _require(settings.database_url_app, "DATABASE_URL_APP")
     report = []
-    with psycopg.connect(url) as conn, conn.transaction():
+    with psycopg.connect(app_url(settings, dataset)) as conn, conn.transaction():
         for table in DOCUMENT_TABLES:
             n = conn.execute(sql.SQL("DELETE FROM core.{}").format(sql.Identifier(table))).rowcount
             report.append(f"core.{table}: видалено {n}")
@@ -170,7 +198,7 @@ def reset_documents(settings: Settings) -> list[str]:
 # ---------- таблиці LangGraph ----------
 
 
-def checkpoints(settings: Settings) -> list[str]:
+def checkpoints(settings: Settings, dataset: str | None = None) -> list[str]:
     """Створює таблиці збереження пауз LangGraph у схемі graph (власником, за прямим рядком).
 
     Права для sc_app видаються автоматично (ALTER DEFAULT PRIVILEGES у міграції 004).
@@ -179,7 +207,7 @@ def checkpoints(settings: Settings) -> list[str]:
     from psycopg.rows import dict_row
 
     with psycopg.connect(
-        direct_url(settings), autocommit=True, row_factory=dict_row, options="-c search_path=graph"
+        direct_url(settings, dataset), autocommit=True, row_factory=dict_row, options="-c search_path=graph"
     ) as conn:
         PostgresSaver(conn).setup()
         tables = conn.execute(
@@ -191,11 +219,11 @@ def checkpoints(settings: Settings) -> list[str]:
 # ---------- довідники ----------
 
 
-def seed(settings: Settings, dataset: str = "ua") -> list[str]:
+def seed(settings: Settings, dataset: str | None = None) -> list[str]:
     """Завантажує довідники з data/<набір>/*.yaml. Повторний запуск оновлює, а не дублює."""
+    dataset = dataset or settings.dataset
     ds = load_dataset(DATA_ROOT / dataset)
-    url = _require(settings.database_url_app, "DATABASE_URL_APP (спершу: roles)")
-    with psycopg.connect(url) as conn, conn.transaction():
+    with psycopg.connect(app_url(settings, dataset)) as conn, conn.transaction():
         for loc in ds.company.locations:
             conn.execute(
                 "INSERT INTO core.locations (code, name, address) VALUES (%s, %s, %s)"
@@ -226,11 +254,11 @@ def seed(settings: Settings, dataset: str = "ua") -> list[str]:
                 )
         for p in ds.catalog.products:
             conn.execute(
-                "INSERT INTO core.products (code, name, unit, group_id)"
-                " VALUES (%s, %s, %s, (SELECT id FROM core.product_groups WHERE code = %s))"
+                "INSERT INTO core.products (code, name, unit, group_id, vat_rate)"
+                " VALUES (%s, %s, %s, (SELECT id FROM core.product_groups WHERE code = %s), %s)"
                 " ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, unit = EXCLUDED.unit,"
-                " group_id = EXCLUDED.group_id",
-                (p.code, p.name, p.unit, p.group),
+                " group_id = EXCLUDED.group_id, vat_rate = EXCLUDED.vat_rate",
+                (p.code, p.name, p.unit, p.group, ds.product_rate(p.code)),
             )
         # Синоніми: еталонна назва й спільні написання (без постачальника) + як пише кожен постачальник
         synonyms = [(p.code, None, name) for p in ds.catalog.products for name in [p.name, *p.synonyms]]
@@ -243,15 +271,24 @@ def seed(settings: Settings, dataset: str = "ua") -> list[str]:
                 " ON CONFLICT DO NOTHING",
                 (product, supplier, name),
             )
+        # Рядки накладних, завантажені до появи ставок (міграція 007): ставка товару або основна ставка компанії
+        backfilled = conn.execute(
+            "UPDATE core.invoice_lines l SET vat_rate = coalesce(p.vat_rate, %s)"
+            " FROM core.invoice_lines x LEFT JOIN core.products p ON p.id = x.product_id"
+            " WHERE x.id = l.id AND l.vat_rate IS NULL",
+            (ds.company.vat_rate,),
+        ).rowcount
         counts = {
             table: conn.execute(sql.SQL("SELECT count(*) FROM core.{}").format(sql.Identifier(table))).fetchone()[0]
             for table in ("locations", "suppliers", "categories", "product_groups", "products", "product_synonyms")
         }
-    return [f"{table}: {n}" for table, n in counts.items()]
+    report = [f"{table}: {n}" for table, n in counts.items()]
+    return report + ([f"рядкам накладних додано ставку ПДВ: {backfilled}"] if backfilled else [])
 
 
-def status(settings: Settings) -> list[str]:
-    with psycopg.connect(direct_url(settings)) as conn:
+def status(settings: Settings, dataset: str | None = None) -> list[str]:
+    with psycopg.connect(direct_url(settings, dataset)) as conn:
+        database = conn.execute("SELECT current_database()").fetchone()[0]
         version = conn.execute("SHOW server_version").fetchone()[0]
         exists = conn.execute("SELECT to_regclass('public.schema_migrations') IS NOT NULL").fetchone()[0]
         applied = conn.execute("SELECT filename FROM public.schema_migrations ORDER BY 1").fetchall() if exists else []
@@ -259,7 +296,7 @@ def status(settings: Settings) -> list[str]:
         views = conn.execute("SELECT count(*) FROM information_schema.views WHERE table_schema = 'agent'").fetchone()[0]
     pending = [p.name for p in sorted(MIGRATIONS.glob("*.sql")) if (p.name,) not in applied]
     return [
-        f"Postgres {version}",
+        f"Postgres {version}, база {database}",
         f"міграції застосовано: {', '.join(a[0] for a in applied) or 'немає'}",
         f"чекають застосування: {', '.join(pending) or 'немає'}",
         f"ролі: {', '.join(roles) or 'немає'}",
