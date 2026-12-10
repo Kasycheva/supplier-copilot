@@ -1,6 +1,6 @@
 # Хід робіт
 
-Технічне завдання: `CLAUDE.md`. Архітектура: `docs/architecture.md`.
+Архітектура й інструменти: [docs/architecture.md](architecture.md).
 
 | Етап | Статус |
 |---|---|
