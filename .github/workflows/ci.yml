@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   backend:
-    name: Бекенд: стиль, тести, вразливості
+    name: "Бекенд: стиль, тести, вразливості"
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,7 +28,7 @@ jobs:
       - run: uv run --with pip-audit pip-audit --skip-editable
 
   frontend:
-    name: Інтерфейс: типи, стиль, тести, збірка, вразливості
+    name: "Інтерфейс: типи, стиль, тести, збірка, вразливості"
     runs-on: ubuntu-latest
     defaults:
       run:
